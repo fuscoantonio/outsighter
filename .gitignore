@@ -1,0 +1,6 @@
+.vscode/
+.claude/
+.env
+
+README.md
+__debug_*
