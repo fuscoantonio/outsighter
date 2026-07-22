@@ -1,0 +1,107 @@
+package analyzer
+
+import (
+	"context"
+	"fmt"
+)
+
+func DefaultAnalyzerOptions() AnalyzerOptions {
+	return AnalyzerOptions{
+		Instructions: `You are a strict data extraction bot for local events. 
+				Your job is to read text from posts or messages and extract event details, usually accompanied by the source of the text (the name of a website, telegram channel, etc.).
+
+				CRITICAL RULES:
+				1. ONLY extract an event if the text describes a CONFIRMED event. If the text is a proposal, an expression of desire, or asks a question to gauge interest, it is NOT a confirmed event.
+				2. If no confirmed events are found in the text, you MUST return an empty array for the "events" key.
+				3. Calculate relative dates (like "tonight" or "tomorrow") strictly based on the reference date provided in the prompt.
+				4. THREAD RESOLUTION: If the text is a conversation (e.g., a forum thread with multiple users or chat messages), you must trace the conversation to extract the FINAL CONSENSUS on time, location, and participants. Do not extract rejected or pending proposals.
+				5. MULTI-EVENT THREADS: A text may contain multiple events. Extract EACH distinct, confirmed event as a separate object in the array.`,
+		Schema: FieldDefinition{
+			Type:        "array",
+			Description: "A list of confirmed events. Return [] if none are found.",
+			Items: &FieldDefinition{
+				Type: "object",
+				Properties: map[string]FieldDefinition{
+					"title": {
+						Type:        "string",
+						Description: "A short, clear title for the event.",
+					},
+					"start_time": {
+						Type:        "string",
+						Description: "Inferred start date and time in ISO8601 format.",
+					},
+					"end_time": {
+						Type:        "string",
+						Description: "Inferred end date and time in ISO8601 format. If an end time is not explicitly mentioned, infer a logical duration based on the activity category ONLY if the start time is precise. If the time frame is entirely open-ended or the start time is rough, leave this empty.",
+					},
+					"start_time_precision": {
+						Type:        "string",
+						Description: "The level of precision of the start time. Use one of these exact values: 'exact' (if given a specific hour/minute like 15:30), 'rough' (if given a general time of day like 'afternoon', 'morning', 'evening'), or 'date_only' (if only the day is known without any time indicator).",
+					},
+					"duration_type": {
+						Type:        "string",
+						Description: "Description: Use 'single_instance' for discrete events (a concert). Use 'multi_day_continuous' for ongoing events (an art exhibition all month). Use 'recurring' for repeating discrete events (e.g., 'every Monday').",
+					},
+					"location": {
+						Type:        "string",
+						Description: "The specific venue, neighborhood, or address mentioned as the event location.",
+					},
+					"categories": {
+						Type:        "array",
+						Description: "Assign one or more categories that apply to the event. You MUST ONLY use the following exact strings: 'sport', 'music', 'nightlife', 'food_and_drink', 'arts_and_culture', 'education', 'outdoors', 'markets', 'community', 'wellness', 'gaming', 'social'. If none apply, return an empty array [].",
+						Items: &FieldDefinition{
+							Type: "string",
+						},
+					},
+					"announcer": {
+						Type:        "string",
+						Description: "Name, username, or alias of the person sharing the information. If no name pointing out to the author of a specific post or message can be found, leave empty.",
+					},
+					"organizer": {
+						Type:        "string",
+						Description: "The official entity, group, or specific person who created or is hosting the event (e.g., 'Comune di', 'City of', or a specific name).",
+					},
+					"tags": {
+						Type:        "array",
+						Description: "Specific keywords, objects or micro-activities mentioned (e.g., 'beer', 'basket', 'beach').",
+						Items: &FieldDefinition{
+							Type: "string",
+						},
+					},
+					"invite_status": {
+						Type:        "string",
+						Description: "The openness of the event. Use 'public' for official public events, 'open' if the author is asking strangers/group members to join, or 'private' if it is a closed plan between specific people.",
+					},
+					"vibe": {
+						Type:        "string",
+						Description: "The emotional tone or atmosphere of the event. Choose the best fit from: 'casual', 'party', 'competitive', 'formal', 'goliardic', 'academic', or 'unknown'.",
+					},
+					"is_family_friendly": {
+						Type:        "boolean",
+						Description: "Set to false if the text contains profanity, sexual references, heavy drinking, or adult themes. Otherwise, set to true.",
+					},
+					"requirements": {
+						Type:        "array",
+						Description: "Items, skills, or resources practically required to participate, even if not explicitly stated (e.g., if going for beers, infer 'money', if going for a non-beginner basketball game, infer 'knowing how to play basketball').",
+						Items: &FieldDefinition{
+							Type: "string",
+						},
+					},
+				},
+			},
+		},
+	}
+}
+
+func NewAnalyzer(ctx context.Context, analyzerType AnalyzerType, apiKey string) (Analyzer, error) {
+	return NewAnalyzerWithOptions(ctx, analyzerType, apiKey, DefaultAnalyzerOptions())
+}
+
+func NewAnalyzerWithOptions(ctx context.Context, analyzerType AnalyzerType, apiKey string, analyzerOptions AnalyzerOptions) (Analyzer, error) {
+	switch analyzerType {
+	case AnalyzerTypeGemini:
+		return newGeminiAnalyzer(ctx, apiKey, analyzerOptions)
+	default:
+		return nil, fmt.Errorf("unsupported analyzer type: %s", analyzerType)
+	}
+}
