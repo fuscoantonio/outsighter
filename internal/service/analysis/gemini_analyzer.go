@@ -1,11 +1,10 @@
-package analyzer
+package analysis
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
-	"vita/event"
 
 	"google.golang.org/genai"
 )
@@ -36,18 +35,18 @@ func newGeminiAnalyzer(ctx context.Context, apiKey string, options AnalyzerOptio
 	return &GeminiAnalyzer{client: client, ctx: ctx, config: config}, nil
 }
 
-func (analyzer *GeminiAnalyzer) Extract(text string, source string, referenceDate string, model string) ([]event.InferredEvent, error) {
+func (analyzer *GeminiAnalyzer) Extract(text string, source string, referenceDate string, genaimodel string) ([]InferredEvent, error) {
 	prompt := fmt.Sprintf(`Source of text: %s\n
 	Global Reference Date: %s (Use this as the baseline to resolve relative dates like "today" or "tomorrow". If the text contains its own inline timestamps, prioritize those).
 	Text to analyze: "%s"\n
 	`, source, referenceDate, text)
 
-	resp, err := analyzer.client.Models.GenerateContent(analyzer.ctx, model, genai.Text(prompt), analyzer.config)
+	resp, err := analyzer.client.Models.GenerateContent(analyzer.ctx, genaimodel, genai.Text(prompt), analyzer.config)
 	if err != nil {
 		return nil, fmt.Errorf("API call failed: %v", err)
 	}
 
-	var extractedEvents []event.InferredEvent
+	var extractedEvents []InferredEvent
 
 	if resp != nil {
 		err := json.Unmarshal([]byte(resp.Text()), &extractedEvents)
@@ -61,7 +60,7 @@ func (analyzer *GeminiAnalyzer) Extract(text string, source string, referenceDat
 	return nil, fmt.Errorf("empty response from model")
 }
 
-func mapToGenaiSchema(schema FieldDefinition) *genai.Schema {
+func mapToGenaiSchema(schema InferredEventField) *genai.Schema {
 	genaiSchema := &genai.Schema{
 		Type:        parseType(schema.Type),
 		Description: schema.Description,

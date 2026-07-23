@@ -1,11 +1,11 @@
-package api
+package handler
 
 import (
 	"context"
 	"log"
 	"net/http"
 	"os"
-	"vita/analyzer"
+	"vita/internal/service/analysis"
 
 	"github.com/gin-gonic/gin"
 )
@@ -16,11 +16,11 @@ type AnalyzeRequest struct {
 	ReferenceDate string `json:"referenceDate" binding:"required"`
 }
 
-var geminiAnalyzer analyzer.Analyzer
+var geminiAnalyzer analysis.Analyzer
 
 func init() {
 	var err error
-	geminiAnalyzer, err = analyzer.NewAnalyzer(context.Background(), analyzer.AnalyzerTypeGemini, os.Getenv("GEMINI_API_KEY"))
+	geminiAnalyzer, err = analysis.NewAnalyzer(context.Background(), analysis.AnalyzerTypeGemini, os.Getenv("GEMINI_API_KEY"))
 
 	if err != nil {
 		log.Printf("Failed to initialize analyzer: %v", err)

@@ -1,9 +1,47 @@
-package analyzer
+package analysis
 
 import (
 	"context"
 	"fmt"
 )
+
+type AnalyzerType string
+
+const (
+	AnalyzerTypeGemini AnalyzerType = "gemini"
+)
+
+type InferredEvent struct {
+	Title              string   `json:"title"`
+	StartTime          string   `json:"start_time"`
+	EndTime            string   `json:"end_time"`
+	StartTimePrecision string   `json:"start_time_precision"`
+	DurationType       string   `json:"duration_type"`
+	Location           string   `json:"location"`
+	Categories         []string `json:"categories"`
+	Announcer          string   `json:"announcer"`
+	Organizer          string   `json:"organizer"`
+	Tags               []string `json:"tags"`
+	Mood               string   `json:"mood"`
+	IsFamilyFriendly   bool     `json:"is_family_friendly"`
+	Requirements       []string `json:"requirements"`
+}
+
+type InferredEventField struct {
+	Type        string
+	Description string
+	Items       *InferredEventField           // used only if Type is array
+	Properties  map[string]InferredEventField // used only if Type is object
+}
+
+type AnalyzerOptions struct {
+	Instructions string
+	Schema       InferredEventField
+}
+
+type Analyzer interface {
+	Extract(text string, source string, referenceDate string, model string) ([]InferredEvent, error)
+}
 
 func DefaultAnalyzerOptions() AnalyzerOptions {
 	return AnalyzerOptions{
@@ -16,12 +54,12 @@ func DefaultAnalyzerOptions() AnalyzerOptions {
 				3. Calculate relative dates (like "tonight" or "tomorrow") strictly based on the reference date provided in the prompt.
 				4. THREAD RESOLUTION: If the text is a conversation (e.g., a forum thread with multiple users or chat messages), you must trace the conversation to extract the FINAL CONSENSUS on time, location, and participants. Do not extract rejected or pending proposals.
 				5. MULTI-EVENT THREADS: A text may contain multiple events. Extract EACH distinct, confirmed event as a separate object in the array.`,
-		Schema: FieldDefinition{
+		Schema: InferredEventField{
 			Type:        "array",
 			Description: "A list of confirmed events. Return [] if none are found.",
-			Items: &FieldDefinition{
+			Items: &InferredEventField{
 				Type: "object",
-				Properties: map[string]FieldDefinition{
+				Properties: map[string]InferredEventField{
 					"title": {
 						Type:        "string",
 						Description: "A short, clear title for the event.",
@@ -49,7 +87,7 @@ func DefaultAnalyzerOptions() AnalyzerOptions {
 					"categories": {
 						Type:        "array",
 						Description: "Assign one or more categories that apply to the event. You MUST ONLY use the following exact strings: 'sport', 'music', 'nightlife', 'food_and_drink', 'arts_and_culture', 'education', 'outdoors', 'markets', 'community', 'wellness', 'gaming', 'social'. If none apply, return an empty array [].",
-						Items: &FieldDefinition{
+						Items: &InferredEventField{
 							Type: "string",
 						},
 					},
@@ -64,15 +102,11 @@ func DefaultAnalyzerOptions() AnalyzerOptions {
 					"tags": {
 						Type:        "array",
 						Description: "Specific keywords, objects or micro-activities mentioned (e.g., 'beer', 'basket', 'beach').",
-						Items: &FieldDefinition{
+						Items: &InferredEventField{
 							Type: "string",
 						},
 					},
-					"invite_status": {
-						Type:        "string",
-						Description: "The openness of the event. Use 'public' for official public events, 'open' if the author is asking strangers/group members to join, or 'private' if it is a closed plan between specific people.",
-					},
-					"vibe": {
+					"mood": {
 						Type:        "string",
 						Description: "The emotional tone or atmosphere of the event. Choose the best fit from: 'casual', 'party', 'competitive', 'formal', 'goliardic', 'academic', or 'unknown'.",
 					},
@@ -83,7 +117,7 @@ func DefaultAnalyzerOptions() AnalyzerOptions {
 					"requirements": {
 						Type:        "array",
 						Description: "Items, skills, or resources practically required to participate, even if not explicitly stated (e.g., if going for beers, infer 'money', if going for a non-beginner basketball game, infer 'knowing how to play basketball').",
-						Items: &FieldDefinition{
+						Items: &InferredEventField{
 							Type: "string",
 						},
 					},
