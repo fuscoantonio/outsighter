@@ -1,7 +1,15 @@
-all: build run
+all: build-collector
 
-build:
-	go build -o bin/vita ./cmd/vita/main.go
+build-collector:
+	go build -o bin/collector ./cmd/collector
 
-run:
-	./bin/vita
+run-collector: build-collector
+	./bin/collector
+
+test-all:
+	go test ./...
+
+test-markup:
+	go test ./internal/markup
+
+.PHONY: all build-collector run-collector test-all test-markup

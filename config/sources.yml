@@ -1,0 +1,14 @@
+sources:
+  - name: Comune di Trieste
+    collector: fvgcomune
+    interval: 1h
+    params:
+      base_url: https://www.comune.trieste.it
+      istat: "032006"
+
+  - name: Comune di Gorizia
+    collector: fvgcomune
+    interval: 1h
+    params:
+      base_url: https://www.comune.gorizia.it
+      istat: "031007"
