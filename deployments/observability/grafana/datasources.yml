@@ -1,0 +1,12 @@
+apiVersion: 1
+
+datasources:
+  - name: Loki
+    type: loki
+    access: proxy
+    uid: loki
+    url: http://loki:3100
+    isDefault: true
+    jsonData:
+      # Log lines carry no trace ids yet; raise when the pipeline is chattier.
+      maxLines: 1000

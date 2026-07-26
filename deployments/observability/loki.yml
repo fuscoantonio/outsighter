@@ -1,0 +1,47 @@
+# Single-binary Loki: no object store, no ring, everything on local disk.
+# Appropriate for one machine; the storage block is what changes if this ever
+# moves to S3 or GCS.
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+  # Loki is chatty at info and would drown the logs it is meant to collect.
+  log_level: warn
+
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /loki
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+
+schema_config:
+  configs:
+    - from: 2024-01-01
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
+
+limits_config:
+  retention_period: 168h
+  # Backfilling old log files on first run would otherwise be rejected.
+  reject_old_samples: false
+
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  delete_request_store: filesystem
+
+ruler:
+  storage:
+    type: local
+    local:
+      directory: /loki/rules
