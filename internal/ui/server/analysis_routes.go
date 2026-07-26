@@ -1,7 +1,7 @@
 package server
 
 import (
-	"vita/internal/handler"
+	"vita/internal/ui/handler"
 
 	"github.com/gin-gonic/gin"
 )

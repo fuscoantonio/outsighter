@@ -5,7 +5,7 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"vita/internal/service/analysis"
+	"vita/internal/analysis"
 
 	"github.com/gin-gonic/gin"
 )

@@ -7,15 +7,13 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-var Router *gin.Engine
-
 func Initialize() {
-	Router = gin.Default()
+	router := gin.Default()
 
-	SetupAnalysisRoutes(Router)
+	SetupAnalysisRoutes(router)
 
 	port := ":" + os.Getenv("SERVER_PORT")
-	if err := Router.Run(port); err != nil {
+	if err := router.Run(port); err != nil {
 		log.Fatalf("Server failed: %v", err)
 	}
 }
