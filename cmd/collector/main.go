@@ -34,8 +34,8 @@ type sourcesFile struct {
 
 // TODO: remove, use database
 var lastRuns = map[string]time.Time{
-	"Comune di Trieste": time.Now().Add(-3 * time.Hour),
-	"Comune di Gorizia": time.Now().Add(-10 * time.Minute),
+	"Comune di Trieste": time.Now().Add(-7 * 24 * time.Hour),
+	"Comune di Gorizia": time.Now().Add(-7 * 24 * time.Hour),
 }
 
 func main() {
