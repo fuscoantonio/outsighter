@@ -1,9 +1,12 @@
 all: build
 
-build: build-collector build-analyzer build-ui
+build: build-collector build-analyzer build-ui build-migrate
 
 build-collector:
 	go build -o bin/collector ./cmd/collector
+
+build-migrate:
+	go build -o bin/migrate ./cmd/migrate
 
 build-analyzer:
 	go build -o bin/analyzer ./cmd/analyzer
@@ -11,7 +14,6 @@ build-analyzer:
 build-ui:
 	go build -o bin/ui ./cmd/ui
 
-# Logs go to stdout and to data/logs, where promtail tails them into Loki.
 run-collector: build-collector
 	@mkdir -p data/logs
 	./bin/collector 2>&1 | tee -a data/logs/collector.log
@@ -37,6 +39,18 @@ infra-down:
 infra-reset:
 	docker compose -f deployments/docker-compose.yml down -v
 
+# Each store migrates independently; DB selects one (collection, events, all).
+DB ?= all
+
+migrate: build-migrate
+	./bin/migrate -db $(DB) -action up
+
+migrate-down: build-migrate
+	./bin/migrate -db $(DB) -action down
+
+migrate-status: build-migrate
+	./bin/migrate -db $(DB) -action status
+
 psql-events:
 	docker exec -it postgres psql -U postgres -d events
 
@@ -48,4 +62,5 @@ grafana:
 
 .PHONY: all build build-collector build-analyzer build-ui \
         run-collector run-analyzer test-all test-markup \
+        build-migrate migrate migrate-down migrate-status \
         infra-up infra-down infra-reset psql-events psql-collection
