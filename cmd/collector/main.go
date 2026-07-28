@@ -86,7 +86,7 @@ func main() {
 				}
 				stored++
 
-				return publishForAnalysis(document)
+				return publishForAnalysis(document, source)
 			})
 			if err != nil {
 				log.Printf("%s - %s: collect failed: %v", source.Collector, source.Name, err)
@@ -164,6 +164,6 @@ func storeDocument(document collector.Document, source sourceConfig, collectorNa
 	return nil
 }
 
-func publishForAnalysis(document collector.Document) error {
+func publishForAnalysis(document collector.Document, source sourceConfig) error {
 	return nil
 }

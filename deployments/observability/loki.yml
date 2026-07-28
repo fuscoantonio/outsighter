@@ -1,11 +1,7 @@
-# Single-binary Loki: no object store, no ring, everything on local disk.
-# Appropriate for one machine; the storage block is what changes if this ever
-# moves to S3 or GCS.
 auth_enabled: false
 
 server:
   http_listen_port: 3100
-  # Loki is chatty at info and would drown the logs it is meant to collect.
   log_level: warn
 
 common:
@@ -32,7 +28,6 @@ schema_config:
 
 limits_config:
   retention_period: 168h
-  # Backfilling old log files on first run would otherwise be rejected.
   reject_old_samples: false
 
 compactor:
