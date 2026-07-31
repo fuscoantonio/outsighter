@@ -22,11 +22,23 @@ func ParsePageTypes(raw string) map[string]bool {
 
 type FvgComuneCollector struct {
 	options map[string]string
+
+	// Parsed once here rather than by keeps() on every article: page_types is
+	// fixed for the collector's whole lifetime, and emitContent calls keeps()
+	// once per article, which is the same class of mistake as re-querying an
+	// unchanging value on every loop iteration instead of once up front.
+	keepPageTypes map[string]bool
 }
 
 func New(options map[string]string) *FvgComuneCollector {
+	pageTypes := options["page_types"]
+	if pageTypes == "" {
+		pageTypes = "press_release,notice,content"
+	}
+
 	return &FvgComuneCollector{
-		options: options,
+		options:       options,
+		keepPageTypes: ParsePageTypes(pageTypes),
 	}
 }
 
@@ -55,10 +67,17 @@ func (c *FvgComuneCollector) Collect(ctx context.Context, params collector.Param
 		}
 	}
 
+	location, err := params.Scope.Location()
+	if err != nil {
+		log.Printf("fvgcomune: %v, falling back to UTC", err)
+	}
+
 	api := newClient(baseURL, istat, lang, reqTimeout, delay)
 	run := &sourceRun{
 		collector: c,
 		since:     params.Since,
+		location:  location,
+		scope:     params.Scope,
 		api:       api,
 		seen:      make(map[int]bool),
 		emit:      emit,
@@ -106,6 +125,8 @@ func (c *FvgComuneCollector) Collect(ctx context.Context, params collector.Param
 type sourceRun struct {
 	collector *FvgComuneCollector
 	since     time.Time
+	location  *time.Location
+	scope     collector.Scope
 	api       *client
 	seen      map[int]bool
 	emit      collector.Emit
@@ -120,15 +141,21 @@ func (r *sourceRun) emitEvent(a eventArticle) error {
 		return nil
 	}
 
-	text := buildEventText(a)
-	refDate := firstNonEmpty(normalizeDate(a.PublishedDate), normalizeDate(a.Date), normalizeDate(a.StartEventDate))
+	text := buildEventText(a, r.location)
+	refDate := firstNonEmpty(
+		normalizeDate(a.PublishedDate, r.location),
+		normalizeDate(a.Date, r.location),
+		normalizeDate(a.StartEventDate, r.location),
+	)
 	if text == "" || refDate == "" {
 		return nil
 	}
 
-	// A multi-day event that opened before the cutoff may still be running, so
-	// judge events by when they end rather than when they were posted.
-	freshness := firstNonEmpty(normalizeDate(a.EndEventDate), normalizeDate(a.StartEventDate), refDate)
+	freshness := firstNonEmpty(
+		normalizeDate(a.EndEventDate, r.location),
+		normalizeDate(a.StartEventDate, r.location),
+		refDate,
+	)
 	if !r.withinWindow(freshness) {
 		return nil
 	}
@@ -142,6 +169,7 @@ func (r *sourceRun) emitEvent(a eventArticle) error {
 		SourceURL:     r.api.absoluteURL(a.FullURL),
 		ReferenceDate: refDate,
 		Text:          text,
+		Scope:         r.scope,
 	})
 }
 
@@ -157,7 +185,7 @@ func (r *sourceRun) emitContent(articles []contentArticle) error {
 		}
 
 		text := buildContentText(a)
-		refDate := normalizeDate(a.PublishedDate)
+		refDate := normalizeDate(a.PublishedDate, r.location)
 		if text == "" || refDate == "" {
 			continue
 		}
@@ -179,6 +207,7 @@ func (r *sourceRun) emitContent(articles []contentArticle) error {
 			SourceURL:     r.api.absoluteURL(a.FullURL),
 			ReferenceDate: refDate,
 			Text:          text,
+			Scope:         r.scope,
 		})
 		if err != nil {
 			return err
@@ -188,21 +217,20 @@ func (r *sourceRun) emitContent(articles []contentArticle) error {
 }
 
 func (c *FvgComuneCollector) keeps(pageType string) bool {
-	val := c.options["page_types"]
-	if val == "" {
-		val = "press_release,notice,content"
-	}
-	keep := ParsePageTypes(val)
-	return len(keep) == 0 || keep[pageType]
+	return len(c.keepPageTypes) == 0 || c.keepPageTypes[pageType]
 }
 
-// withinWindow reports whether an ISO8601 stamp is at or after the cutoff.
+// withinWindow reports whether a normalized stamp is at or after the cutoff.
 // Items with an unparseable date are kept rather than silently dropped.
+//
+// The stamp carries an offset by now, so this compares instants rather than
+// wall clocks and the cutoff means the same thing regardless of the zone the
+// process runs in.
 func (r *sourceRun) withinWindow(stamp string) bool {
 	if r.since.IsZero() || stamp == "" {
 		return true
 	}
-	t, err := time.Parse("2006-01-02T15:04:05", stamp)
+	t, err := time.Parse(time.RFC3339, stamp)
 	if err != nil {
 		return true
 	}

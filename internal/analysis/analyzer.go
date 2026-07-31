@@ -39,8 +39,17 @@ type AnalyzerOptions struct {
 	Schema       InferredEventField
 }
 
+type EventExtractionRequest struct {
+	Text          string
+	Source        string
+	ReferenceDate string
+	Area          string
+	Timezone      string
+	Model         string
+}
+
 type Analyzer interface {
-	Extract(text string, source string, referenceDate string, model string) ([]InferredEvent, error)
+	ExtractEvents(ctx context.Context, request EventExtractionRequest) ([]InferredEvent, error)
 }
 
 func DefaultAnalyzerOptions() AnalyzerOptions {
@@ -66,11 +75,11 @@ func DefaultAnalyzerOptions() AnalyzerOptions {
 					},
 					"start_time": {
 						Type:        "string",
-						Description: "Inferred start date and time in ISO8601 format.",
+						Description: "Inferred start date and time in RFC3339 format, INCLUDING the UTC offset (e.g. '2026-07-24T21:00:00+02:00'). The text states local times without an offset; use the offset from the reference date unless the text names a different timezone. Never emit a time without an offset.",
 					},
 					"end_time": {
 						Type:        "string",
-						Description: "Inferred end date and time in ISO8601 format. If an end time is not explicitly mentioned, infer a logical duration based on the activity category ONLY if the start time is precise. If the time frame is entirely open-ended or the start time is rough, leave this empty.",
+						Description: "Inferred end date and time in RFC3339 format with the UTC offset, same rules as start_time. If an end time is not explicitly mentioned, infer a logical duration based on the activity category ONLY if the start time is precise. If the time frame is entirely open-ended or the start time is rough, leave this empty.",
 					},
 					"start_time_precision": {
 						Type:        "string",
@@ -82,7 +91,7 @@ func DefaultAnalyzerOptions() AnalyzerOptions {
 					},
 					"location": {
 						Type:        "string",
-						Description: "The specific venue, neighborhood, or address mentioned as the event location.",
+						Description: "The specific venue, neighborhood, or address mentioned as the event location, exactly as the text gives it. Do NOT substitute the area the source covers when the text names no place - leave this empty instead, so a missing location stays distinguishable from a real one.",
 					},
 					"categories": {
 						Type:        "array",

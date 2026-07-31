@@ -11,7 +11,6 @@ import (
 
 type GeminiAnalyzer struct {
 	client *genai.Client
-	ctx    context.Context
 	config *genai.GenerateContentConfig
 }
 
@@ -32,16 +31,26 @@ func newGeminiAnalyzer(ctx context.Context, apiKey string, options AnalyzerOptio
 		ResponseSchema: mapToGenaiSchema(options.Schema),
 	}
 
-	return &GeminiAnalyzer{client: client, ctx: ctx, config: config}, nil
+	return &GeminiAnalyzer{client: client, config: config}, nil
 }
 
-func (analyzer *GeminiAnalyzer) Extract(text string, source string, referenceDate string, genaimodel string) ([]InferredEvent, error) {
-	prompt := fmt.Sprintf(`Source of text: %s\n
-	Global Reference Date: %s (Use this as the baseline to resolve relative dates like "today" or "tomorrow". If the text contains its own inline timestamps, prioritize those).
-	Text to analyze: "%s"\n
-	`, source, referenceDate, text)
+func (analyzer *GeminiAnalyzer) ExtractEvents(ctx context.Context, req EventExtractionRequest) ([]InferredEvent, error) {
+	var b strings.Builder
 
-	resp, err := analyzer.client.Models.GenerateContent(analyzer.ctx, genaimodel, genai.Text(prompt), analyzer.config)
+	fmt.Fprintf(&b, "Source of text: %s\n", req.Source)
+	if req.Area != "" {
+		// Framed as disambiguation rather than as a location, so the model
+		// resolves "Via Qualcosa" to the right city without inventing a
+		// location for text that names none.
+		fmt.Fprintf(&b, "Area covered by this source: %s (use it to disambiguate place names mentioned in the text; do NOT use it as the location of an event that names no place)\n", req.Area)
+	}
+	if req.Timezone != "" {
+		fmt.Fprintf(&b, "Timezone of this source: %s (times in the text are local to this zone)\n", req.Timezone)
+	}
+	fmt.Fprintf(&b, "Global Reference Date: %s (Use this as the baseline to resolve relative dates like \"today\" or \"tomorrow\". It carries the local UTC offset - emit start_time and end_time with that same offset. If the text contains its own inline timestamps, prioritize those).\n", req.ReferenceDate)
+	fmt.Fprintf(&b, "Text to analyze: %q\n", req.Text)
+
+	resp, err := analyzer.client.Models.GenerateContent(ctx, req.Model, genai.Text(b.String()), analyzer.config)
 	if err != nil {
 		return nil, fmt.Errorf("API call failed: %v", err)
 	}

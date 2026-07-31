@@ -9,4 +9,5 @@ type Document struct {
 	SourceURL     string `json:"source_url"`
 	ReferenceDate string `json:"reference_date"`
 	Text          string `json:"text"`
+	Scope         Scope  `json:"scope"`
 }

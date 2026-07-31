@@ -2,29 +2,28 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log"
 	"os"
-	"path/filepath"
-	"strings"
+	"os/signal"
+	"syscall"
 	"time"
 
+	"vita/internal/bus"
 	"vita/internal/collector"
 	"vita/internal/collector/fvgcomune"
+	collectorstore "vita/internal/collector/store"
 
 	"github.com/goccy/go-yaml"
 )
 
-const (
-	sourcesPath  = "config/sources.yml"
-	documentsDir = "data/documents"
-)
+const sourcesPath = "config/sources.yml"
 
 type sourceConfig struct {
 	Name      string            `yaml:"name"`
 	Collector string            `yaml:"collector"`
 	Interval  string            `yaml:"interval"`
+	Scope     collector.Scope   `yaml:"scope"`
 	Params    map[string]string `yaml:"params"`
 }
 
@@ -32,76 +31,148 @@ type sourcesFile struct {
 	Sources []sourceConfig `yaml:"sources"`
 }
 
-// TODO: remove, use database
-var lastRuns = map[string]time.Time{
-	"Comune di Trieste": time.Now().Add(-7 * 24 * time.Hour),
-	"Comune di Gorizia": time.Now().Add(-7 * 24 * time.Hour),
-}
-
 func main() {
-	ctx := context.Background()
+	tick := 1 * time.Minute
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	cfg, err := collector.LoadConfig()
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	sources, err := loadSources(sourcesPath)
 	if err != nil {
 		log.Fatal(err)
 	}
+	if len(sources) == 0 {
+		log.Fatalf("no sources configured in %s", sourcesPath)
+	}
 
-	collectorsRegistry := initCollectors(sources)
+	intervals, err := parseIntervals(sources)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	store, err := collectorstore.New(ctx, cfg.CollectionDSN)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer store.Close()
+
+	broker, err := bus.Connect(ctx, cfg.NatsURL)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer broker.Close()
+
+	if err := broker.EnsureStream(ctx, bus.StreamDocuments, bus.SubjectDocumentsRaw); err != nil {
+		log.Fatal(err)
+	}
+
+	registry := initCollectors(sources)
+
+	lastRuns, err := store.LastRuns(ctx)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	if pending, err := store.PendingAnalysis(ctx); err == nil && pending > 0 {
+		log.Printf("starting with %d document(s) not yet analyzed", pending)
+	}
+
+	log.Printf("collector ready: %d source(s), checking every %s", len(sources), tick)
 
 	for {
-		now := time.Now()
-
 		for _, source := range sources {
-			interval, err := time.ParseDuration(source.Interval)
-			if err != nil {
-				log.Printf("%s: invalid interval %q: %v", source.Name, source.Interval, err)
-				continue
+			if err := ctx.Err(); err != nil {
+				log.Print("shutting down")
+				return
 			}
-
-			lastRun := lastRuns[source.Name]
-			if now.Sub(lastRun) < interval {
-				log.Printf("%s: not due, last ran %s ago (interval %s)",
-					source.Name, now.Sub(lastRun).Round(time.Second), interval)
-				continue
-			}
-
-			collectr, ok := collectorsRegistry[source.Name]
-			if !ok {
-				log.Printf("%s: no collector registered as %q", source.Name, source.Collector)
-				continue
-			}
-
-			params := collector.Params{
-				Since: lastRun,
-			}
-
-			var collected, stored int
-			err = collectr.Collect(ctx, params, func(document collector.Document) error {
-				collected++
-				if err := storeDocument(document, source, source.Collector); err != nil {
-					return err
-				}
-				if document.Text == "" {
-					return nil
-				}
-				stored++
-
-				return publishForAnalysis(document, source)
-			})
-			if err != nil {
-				log.Printf("%s - %s: collect failed: %v", source.Collector, source.Name, err)
-				continue
-			}
-
-			lastRuns[source.Name] = now
-
-			log.Printf("%s - %s: %d collected, %d new, since %s",
-				source.Collector, source.Name, collected, stored, lastRun.Format(time.RFC3339))
+			runIfDue(ctx, source, registry, store, broker, lastRuns, intervals)
 		}
 
-		// TODO: make variable
-		time.Sleep(1 * time.Minute)
+		select {
+		case <-ctx.Done():
+			log.Print("shutting down")
+			return
+		case <-time.After(tick):
+		}
 	}
+}
+
+func runIfDue(
+	ctx context.Context,
+	source sourceConfig,
+	registry map[string]collector.Collector,
+	store *collectorstore.Store,
+	broker *bus.Bus,
+	lastRuns map[string]time.Time,
+	intervals map[string]time.Duration,
+) {
+	interval := intervals[source.Name]
+	lastRun := lastRuns[source.Name]
+
+	now := time.Now()
+	if !lastRun.IsZero() && now.Sub(lastRun) < interval {
+		return
+	}
+
+	collectr, found := registry[source.Name]
+	if !found {
+		log.Printf("%s: no collector registered as %q", source.Name, source.Collector)
+		return
+	}
+
+	var collected, published int
+
+	collectErr := collectr.Collect(ctx, collector.Params{Since: lastRun, Scope: source.Scope}, func(document collector.Document) error {
+		collected++
+
+		document.Collector = source.Collector
+		document.Source = source.Name
+		if document.Text == "" {
+			return nil
+		}
+
+		saved, err := store.Save(ctx, document)
+		if err != nil {
+			return err
+		}
+		if !saved.NeedsAnalysis() {
+			return nil
+		}
+
+		id := fmt.Sprintf("%s/%s/%s", document.Collector, document.ExternalID, document.ContentHash)
+		if err := broker.Publish(ctx, bus.SubjectDocumentsRaw, id, document); err != nil {
+			return err
+		}
+		published++
+
+		if saved.Changed {
+			log.Printf("%s: %s was edited at the source, re-analyzing", source.Name, document.ExternalID)
+		}
+		return nil
+	})
+
+	if err := store.RecordRun(ctx, source.Name, source.Collector, now, collected, collectErr); err != nil {
+		log.Printf("%s: %v", source.Name, err)
+	}
+
+	if collectErr != nil {
+		log.Printf("%s - %s: collect failed: %v", source.Collector, source.Name, collectErr)
+		return
+	}
+
+	lastRuns[source.Name] = now
+
+	since := "the beginning"
+	if !lastRun.IsZero() {
+		since = lastRun.Format(time.RFC3339)
+	}
+	log.Printf("%s - %s: %d collected, %d published, since %s",
+		source.Collector, source.Name, collected, published, since)
 }
 
 var collectorFactories = map[string]func(options map[string]string) collector.Collector{
@@ -112,12 +183,27 @@ func initCollectors(sources []sourceConfig) map[string]collector.Collector {
 	collectors := make(map[string]collector.Collector)
 
 	for _, source := range sources {
-		if factory, ok := collectorFactories[source.Collector]; ok {
-			collectors[source.Name] = factory(source.Params)
+		factory, ok := collectorFactories[source.Collector]
+		if !ok {
+			log.Printf("%s: unknown collector %q", source.Name, source.Collector)
+			continue
 		}
+		collectors[source.Name] = factory(source.Params)
 	}
 
 	return collectors
+}
+
+func parseIntervals(sources []sourceConfig) (map[string]time.Duration, error) {
+	intervals := make(map[string]time.Duration, len(sources))
+	for _, source := range sources {
+		interval, err := time.ParseDuration(source.Interval)
+		if err != nil {
+			return nil, fmt.Errorf("%s: invalid interval %q: %w", source.Name, source.Interval, err)
+		}
+		intervals[source.Name] = interval
+	}
+	return intervals, nil
 }
 
 func loadSources(path string) ([]sourceConfig, error) {
@@ -131,39 +217,4 @@ func loadSources(path string) ([]sourceConfig, error) {
 		return nil, fmt.Errorf("parsing sources: %w", err)
 	}
 	return file.Sources, nil
-}
-
-func alreadyCollected(document collector.Document) bool {
-	return false
-}
-
-func storeDocument(document collector.Document, source sourceConfig, collectorName string) error {
-	document.Collector = collectorName
-	document.Source = source.Name
-
-	if alreadyCollected(document) {
-		return nil
-	}
-
-	// TODO: replace with db persistence
-	payload, err := json.MarshalIndent(document, "", "  ")
-	if err != nil {
-		return fmt.Errorf("encoding %s: %w", document.ExternalID, err)
-	}
-
-	if err := os.MkdirAll(documentsDir, 0o755); err != nil {
-		return fmt.Errorf("creating %s: %w", documentsDir, err)
-	}
-
-	name := fmt.Sprintf("doc_%s.json", strings.ReplaceAll(document.ContentHash, ":", "-"))
-	path := filepath.Join(documentsDir, name)
-	if err := os.WriteFile(path, payload, 0o644); err != nil {
-		return fmt.Errorf("writing %s: %w", path, err)
-	}
-
-	return nil
-}
-
-func publishForAnalysis(document collector.Document, source sourceConfig) error {
-	return nil
 }

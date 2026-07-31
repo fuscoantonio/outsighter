@@ -6,6 +6,7 @@ sources:
       kind: area
       label: "Trieste, Italia"
       bbox: [13.72, 45.60, 13.85, 45.70]
+      timezone: Europe/Rome
     params:
       base_url: https://www.comune.trieste.it
       istat: "032006"
@@ -17,6 +18,7 @@ sources:
   #     kind: area
   #     label: "Gorizia, Italia"
   #     bbox: [13.60, 45.90, 13.65, 45.95]
+  #     timezone: Europe/Rome
   #   params:
   #     base_url: https://www.comune.gorizia.it
   #     istat: "031007"

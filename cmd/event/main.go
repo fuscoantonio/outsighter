@@ -1,0 +1,82 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"log"
+	"os"
+	"os/signal"
+	"syscall"
+
+	"vita/internal/analysis"
+	"vita/internal/bus"
+	"vita/internal/event"
+	eventstore "vita/internal/event/store"
+	"vita/internal/geocode"
+)
+
+const durableName = "event"
+
+func main() {
+	cfg, err := event.LoadConfig()
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	store, err := eventstore.New(ctx, cfg.EventsDSN)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer store.Close()
+
+	geocoder := geocode.NewNominatimGeocoder(cfg.GeocoderUserAgent)
+	resolver := event.NewResolver(store, geocoder)
+
+	broker, err := bus.Connect(ctx, cfg.NatsURL)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer broker.Close()
+
+	if err := broker.EnsureStream(ctx, bus.StreamExtractions, bus.SubjectEventsExtracted); err != nil {
+		log.Fatal(err)
+	}
+
+	handle := func(ctx context.Context, data []byte) error {
+		var extraction analysis.EventExtraction
+		if err := json.Unmarshal(data, &extraction); err != nil {
+			log.Printf("undecodable extraction, dropping: %v", err)
+			return nil
+		}
+
+		result, err := resolver.Save(ctx, extraction)
+		if err != nil {
+			log.Printf("%s: %v", extraction.Document.ExternalID, err)
+			return err
+		}
+
+		if result.Mentions > 0 {
+			log.Printf("%s: %d mention(s), %d event(s), %d already known",
+				extraction.Document.ExternalID, result.Mentions, result.Events, result.Skipped)
+		}
+		return nil
+	}
+
+	drain, err := broker.Consume(ctx, bus.StreamExtractions, durableName, handle)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer drain()
+
+	if pending, err := store.UngeocodedEvents(ctx); err == nil && pending > 0 {
+		log.Printf("%d event(s) have no coordinates yet", pending)
+	}
+
+	log.Printf("event ready: draining %s", bus.SubjectEventsExtracted)
+
+	<-ctx.Done()
+	log.Print("shutting down, finishing in-flight work")
+}

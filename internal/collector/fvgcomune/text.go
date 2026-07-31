@@ -10,15 +10,6 @@ import (
 	"vita/internal/markup"
 )
 
-// The hash covers the source fields that feed the built text, and nothing else.
-//
-// Hashing the whole article would report edits constantly: the payload carries
-// editorial ordering, and display flags like event_1 and event_month_1 that flip
-// on their own as a date approaches. Hashing the rendered text instead would
-// conflate "the comune edited this" with "we changed our own formatting".
-//
-// Keep these in step with buildEventText and buildContentText - a field that can
-// change what the model reads belongs here.
 const fieldSep = "\x1f"
 
 func hashText(text string) string {
@@ -39,60 +30,58 @@ func contentSourceHash(a contentArticle) string {
 	}, fieldSep))
 }
 
-// normalizeDate converts the portal's "2006-01-02 15:04:05" stamps to ISO8601
-// so the analyzer can resolve relative dates like "domani" against them.
-func normalizeDate(s string) string {
+func normalizeDate(s string, location *time.Location) string {
 	s = strings.TrimSpace(s)
 	if s == "" {
 		return ""
 	}
 	for _, layout := range []string{"2006-01-02 15:04:05", "2006-01-02T15:04:05", "2006-01-02"} {
-		if t, err := time.Parse(layout, s); err == nil {
-			return t.Format("2006-01-02T15:04:05")
+		if t, err := time.ParseInLocation(layout, s, location); err == nil {
+			return t.Format(time.RFC3339)
 		}
 	}
 	return s
 }
 
-func buildEventText(a eventArticle) string {
-	var b strings.Builder
+func buildEventText(article eventArticle, location *time.Location) string {
+	builder := strings.Builder{}
 
-	b.WriteString(a.Title)
-	if loc := strings.TrimSpace(a.EventLocation); loc != "" {
-		fmt.Fprintf(&b, "\nLuogo: %s", loc)
+	builder.WriteString(article.Title)
+	if venue := strings.TrimSpace(article.EventLocation); venue != "" {
+		fmt.Fprintf(&builder, "\nLuogo: %s", venue)
 	}
-	if start := normalizeDate(a.StartEventDate); start != "" {
-		fmt.Fprintf(&b, "\nInizio: %s", start)
+	if start := normalizeDate(article.StartEventDate, location); start != "" {
+		fmt.Fprintf(&builder, "\nInizio: %s", start)
 	}
-	if end := normalizeDate(a.EndEventDate); end != "" {
-		fmt.Fprintf(&b, "\nFine: %s", end)
+	if end := normalizeDate(article.EndEventDate, location); end != "" {
+		fmt.Fprintf(&builder, "\nFine: %s", end)
 	}
-	if intro := markup.FromHTML(a.Intro, markup.Markdown); intro != "" {
-		b.WriteString("\n\n")
-		b.WriteString(intro)
+	if intro := markup.FromHTML(article.Intro, markup.Markdown); intro != "" {
+		builder.WriteString("\n\n")
+		builder.WriteString(intro)
 	}
-	if desc := markup.FromHTML(a.Description, markup.Markdown); desc != "" {
-		b.WriteString("\n\n")
-		b.WriteString(desc)
+	if desc := markup.FromHTML(article.Description, markup.Markdown); desc != "" {
+		builder.WriteString("\n\n")
+		builder.WriteString(desc)
 	}
 
-	return strings.TrimSpace(b.String())
+	return strings.TrimSpace(builder.String())
 }
 
-func buildContentText(a contentArticle) string {
-	var b strings.Builder
+func buildContentText(article contentArticle) string {
+	builder := strings.Builder{}
 
-	b.WriteString(a.Title)
-	if intro := markup.FromHTML(a.Intro, markup.Markdown); intro != "" {
-		b.WriteString("\n\n")
-		b.WriteString(intro)
+	builder.WriteString(article.Title)
+	if intro := markup.FromHTML(article.Intro, markup.Markdown); intro != "" {
+		builder.WriteString("\n\n")
+		builder.WriteString(intro)
 	}
-	if desc := markup.FromHTML(a.Description, markup.Markdown); desc != "" {
-		b.WriteString("\n\n")
-		b.WriteString(desc)
+	if desc := markup.FromHTML(article.Description, markup.Markdown); desc != "" {
+		builder.WriteString("\n\n")
+		builder.WriteString(desc)
 	}
 
-	return strings.TrimSpace(b.String())
+	return strings.TrimSpace(builder.String())
 }
 
 func firstNonEmpty(values ...string) string {

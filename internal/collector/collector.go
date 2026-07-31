@@ -7,6 +7,7 @@ import (
 
 type Params struct {
 	Since time.Time
+	Scope Scope
 }
 
 type Emit func(Document) error
