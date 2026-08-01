@@ -1,0 +1,32 @@
+# Tabs, displayed four columns wide. Tabs mean the width is the reader's
+# choice, not something baked into the file.
+#
+# Go is already tab-indented by gofmt; this makes the web sources match rather
+# than the repo carrying two conventions.
+
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = tab
+indent_size = 4
+
+# Whitespace is syntax in YAML, and the tooling that reads these files expects
+# spaces.
+[*.{yml,yaml}]
+indent_style = space
+indent_size = 2
+
+# npm rewrites these with two spaces on every install; fighting it is noise.
+[{package.json,package-lock.json}]
+indent_style = space
+indent_size = 2
+
+# Leading whitespace is significant in Markdown (nested lists, code blocks).
+[*.md]
+indent_style = space
+indent_size = 2
+trim_trailing_whitespace = false

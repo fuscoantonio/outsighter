@@ -1,0 +1,257 @@
+/*
+	Layer order is declared up front, and MapLibre's stylesheet is pulled into
+	one of them deliberately.
+
+	Unlayered CSS wins over *any* cascade layer, so MapLibre's plain stylesheet
+	silently outranks every Tailwind utility. Concretely: `.maplibregl-map`
+	sets `position: relative`, which beat `absolute inset-0` on the map
+	container, collapsed it to zero height, and left the map rendering into a
+	default 300px canvas with nothing in the console to say so. Importing it into
+	`components` puts utilities back on top, where they belong.
+*/
+@layer theme, base, components, utilities;
+
+@import 'tailwindcss';
+@import 'maplibre-gl/dist/maplibre-gl.css' layer(components);
+
+@import '@fontsource/instrument-serif/400.css';
+@import '@fontsource/instrument-serif/400-italic.css';
+@import '@fontsource-variable/geist';
+
+/*
+	The palette is deliberately narrow: one warm ground, one warm ink, and a set
+	of category hues locked to the same saturation/lightness band so no category
+	optically outranks another. Saturation is spent in exactly one place - the
+	live signal - which is what makes "live" read as live instead of as decoration.
+*/
+@theme {
+	--color-paper: #f4f1ea;
+	--color-paper-raised: #fbf9f5;
+	--color-paper-sunk: #eae5da;
+	--color-paper-veil: #fbf9f5f2;
+	--color-rule: #ded7c9;
+	--color-rule-strong: #c9c0ae;
+
+	--color-ink: #2a2724;
+	--color-ink-soft: #6b645c;
+	--color-ink-faint: #9c948a;
+
+	/* The one saturated colour in the system. Nothing else may use it. */
+	--color-live: #e2593a;
+	--color-live-wash: #e2593a1f;
+
+	--color-category-sport: #c2705a;
+	--color-category-food: #c89355;
+	--color-category-markets: #bfa152;
+	--color-category-community: #8da05c;
+	--color-category-outdoors: #6d9b72;
+	--color-category-wellness: #4f94a0;
+	--color-category-education: #5c82a8;
+	--color-category-nightlife: #6f63a6;
+	--color-category-music: #9a6ba8;
+	--color-category-arts: #b8607e;
+	--color-category-gaming: #8a7f9b;
+	--color-category-social: #a8836e;
+
+	--font-display: 'Instrument Serif', ui-serif, Georgia, serif;
+	--font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+
+	--radius-card: 0.625rem;
+
+	--shadow-pin: 0 1px 2px #2a272426, 0 4px 12px #2a27241a;
+	--shadow-panel: 0 1px 3px #2a272414, 0 12px 32px -8px #2a272426;
+	--shadow-sheet: 0 -2px 24px -4px #2a272433;
+}
+
+@layer base {
+	html,
+	body,
+	#root {
+		height: 100%;
+	}
+
+	body {
+		margin: 0;
+		background: var(--color-paper);
+		color: var(--color-ink);
+		font-family: var(--font-sans);
+		font-size: 15px;
+		line-height: 1.5;
+		-webkit-font-smoothing: antialiased;
+		-moz-osx-font-smoothing: grayscale;
+		/* The map owns all gestures; the page itself must never rubber-band. */
+		overscroll-behavior: none;
+	}
+
+	/*
+		Instrument Serif only ships a 400 weight. Letting the browser synthesise a
+		bold from it produces a smeared outline, which is exactly the "cheap" look
+		the whole design is trying to avoid.
+	*/
+	.font-display {
+		font-synthesis-weight: none;
+	}
+
+	button {
+		font: inherit;
+		color: inherit;
+		cursor: pointer;
+	}
+
+	::-webkit-scrollbar {
+		width: 10px;
+		height: 10px;
+	}
+	::-webkit-scrollbar-thumb {
+		background: var(--color-rule);
+		border: 3px solid transparent;
+		background-clip: content-box;
+		border-radius: 99px;
+	}
+	::-webkit-scrollbar-thumb:hover {
+		background: var(--color-rule-strong);
+		background-clip: content-box;
+	}
+	::-webkit-scrollbar-track {
+		background: transparent;
+	}
+}
+
+@layer utilities {
+	/*
+		A slow, shallow breath. Fast or high-contrast pulsing on a map reads as an
+		error state; this should read as a heartbeat you notice only once.
+	*/
+	@keyframes live-breath {
+		0%,
+		100% {
+			opacity: 1;
+			transform: scale(1);
+		}
+		50% {
+			opacity: 0.45;
+			transform: scale(1.55);
+		}
+	}
+
+	.animate-live-breath {
+		animation: live-breath 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+	}
+
+	@keyframes rise {
+		from {
+			opacity: 0;
+			transform: translateY(6px);
+		}
+		to {
+			opacity: 1;
+			transform: none;
+		}
+	}
+
+	.animate-rise {
+		animation: rise 0.22s ease-out;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.animate-live-breath,
+		.animate-rise {
+			animation: none;
+		}
+	}
+}
+
+/*
+	The time scrubber. Two native range inputs so keyboard and screen-reader
+	support come for free; the left one runs right-to-left so both handles move
+	outward from NOW.
+*/
+.scrubber {
+	-webkit-appearance: none;
+	appearance: none;
+	height: 18px;
+	background: transparent;
+	cursor: pointer;
+}
+
+.scrubber-past {
+	direction: rtl;
+}
+
+.scrubber::-webkit-slider-runnable-track {
+	height: 3px;
+	border-radius: 99px;
+	background: var(--color-rule);
+}
+.scrubber::-moz-range-track {
+	height: 3px;
+	border-radius: 99px;
+	background: var(--color-rule);
+}
+
+.scrubber::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	appearance: none;
+	width: 13px;
+	height: 13px;
+	margin-top: -5px;
+	border-radius: 99px;
+	background: var(--color-paper-raised);
+	border: 1.5px solid var(--color-ink);
+	transition: transform 120ms ease;
+}
+.scrubber::-moz-range-thumb {
+	width: 13px;
+	height: 13px;
+	border-radius: 99px;
+	background: var(--color-paper-raised);
+	border: 1.5px solid var(--color-ink);
+	transition: transform 120ms ease;
+}
+
+.scrubber:active::-webkit-slider-thumb {
+	transform: scale(1.15);
+}
+.scrubber:active::-moz-range-thumb {
+	transform: scale(1.15);
+}
+
+.scrubber:focus-visible::-webkit-slider-thumb {
+	outline: 2px solid var(--color-live);
+	outline-offset: 2px;
+}
+.scrubber:focus-visible::-moz-range-thumb {
+	outline: 2px solid var(--color-live);
+	outline-offset: 2px;
+}
+
+/* MapLibre ships opinionated chrome; only the attribution is kept, restyled. */
+.maplibregl-ctrl-attrib {
+	font-family: var(--font-sans);
+	font-size: 10px;
+	background: #fbf9f5cc;
+	border-radius: 6px 0 0 0;
+}
+.maplibregl-ctrl-attrib a {
+	color: var(--color-ink-faint);
+}
+.maplibregl-canvas:focus {
+	outline: none;
+}
+
+/* Hover tooltip: a name and nothing else. All detail lives in the card. */
+.event-tip .maplibregl-popup-content {
+	padding: 4px 9px;
+	border-radius: 6px;
+	background: var(--color-ink);
+	color: var(--color-paper);
+	font-family: var(--font-sans);
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 1.35;
+	max-width: 220px;
+	box-shadow: 0 4px 14px #2a272433;
+}
+.event-tip .maplibregl-popup-tip {
+	display: none;
+}
