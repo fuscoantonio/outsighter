@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"flag"
 	"log"
 	"os"
 	"os/signal"
@@ -18,12 +17,6 @@ import (
 const durableName = "analysis"
 
 func main() {
-	var (
-		model   = flag.String("model", "gemini-3.1-flash-lite", "model to extract with")
-		verbose = flag.Bool("v", false, "print each extracted event")
-	)
-	flag.Parse()
-
 	cfg, err := analysis.LoadConfig()
 	if err != nil {
 		log.Fatal(err)
@@ -56,8 +49,8 @@ func main() {
 	worker := &worker{
 		analyzer: analyzer,
 		broker:   broker,
-		model:    *model,
-		verbose:  *verbose,
+		model:    cfg.Model,
+		verbose:  cfg.Verbose,
 	}
 
 	options := bus.DefaultConsumerOptions()
@@ -71,7 +64,7 @@ func main() {
 	defer drain()
 
 	log.Printf("analysis ready: draining %s with %s, %d worker(s)",
-		bus.SubjectDocumentsRaw, *model, options.Workers)
+		bus.SubjectDocumentsRaw, cfg.Model, options.Workers)
 
 	<-ctx.Done()
 	log.Print("shutting down, finishing in-flight work")

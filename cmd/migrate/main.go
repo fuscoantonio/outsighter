@@ -12,6 +12,7 @@ import (
 	"time"
 
 	collectormigrations "vita/internal/collector/migrations"
+	"vita/internal/config"
 	eventmigrations "vita/internal/event/migrations"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -32,12 +33,13 @@ var stores = map[string]store{
 
 func main() {
 	var (
-		target = flag.String("db", "", "database to migrate ('all' for migration all of them)")
-		action = flag.String("action", "up", "up, down, status, or version")
-		host   = flag.String("host", envOr("POSTGRES_HOST", "localhost"), "postgres host")
-		port   = flag.String("port", envOr("POSTGRES_PORT", "5432"), "postgres port")
-		user   = flag.String("user", envOr("POSTGRES_USER", "postgres"), "postgres user")
-		pass   = flag.String("password", envOr("POSTGRES_PASSWORD", "postgres"), "postgres password")
+		target  = flag.String("db", "", "database to migrate ('all' for migration all of them)")
+		action  = flag.String("action", "up", "up, down, status, or version")
+		host    = flag.String("host", envOr("POSTGRES_HOST", "localhost"), "postgres host")
+		port    = flag.String("port", envOr("POSTGRES_PORT", "5432"), "postgres port")
+		user    = flag.String("user", envOr("POSTGRES_USER", "postgres"), "postgres user")
+		pass    = flag.String("password", envOr("POSTGRES_PASSWORD", "postgres"), "postgres password")
+		sslMode = flag.String("sslmode", envOr("POSTGRES_SSLMODE", config.DefaultPostgresSSLMode), "postgres sslmode")
 	)
 	flag.Parse()
 
@@ -52,7 +54,7 @@ func main() {
 
 	ctx := context.Background()
 	dsn := func(db string) string {
-		return fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable", *user, *pass, *host, *port, db)
+		return config.PostgresDSN(*host, *port, *user, *pass, db, *sslMode)
 	}
 
 	for _, s := range targets {

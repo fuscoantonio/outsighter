@@ -35,8 +35,6 @@ type sourcesFile struct {
 }
 
 func main() {
-	tick := 1 * time.Minute
-
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -85,7 +83,7 @@ func main() {
 		log.Printf("starting with %d document(s) recorded but not handed to the broker", undispatched)
 	}
 
-	log.Printf("collector ready: %d source(s), checking every %s", len(sources), tick)
+	log.Printf("collector ready: %d source(s), checking every %s", len(sources), cfg.CheckInterval)
 
 	for {
 		for _, source := range sources {
@@ -100,7 +98,7 @@ func main() {
 		case <-ctx.Done():
 			log.Print("shutting down")
 			return
-		case <-time.After(tick):
+		case <-time.After(cfg.CheckInterval):
 		}
 	}
 }

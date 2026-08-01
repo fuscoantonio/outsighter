@@ -5,6 +5,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type Env struct {
@@ -41,6 +42,34 @@ func (e *Env) DefaultInt(key string, fallback int) int {
 		return fallback
 	}
 	return e.parseInt(key, raw, fallback)
+}
+
+func (e *Env) DefaultBool(key string, fallback bool) bool {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return fallback
+	}
+
+	value, err := strconv.ParseBool(raw)
+	if err != nil {
+		e.invalid = append(e.invalid, fmt.Sprintf("%s=%q is not a boolean", key, raw))
+		return fallback
+	}
+	return value
+}
+
+func (e *Env) DefaultDuration(key string, fallback time.Duration) time.Duration {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return fallback
+	}
+
+	value, err := time.ParseDuration(raw)
+	if err != nil {
+		e.invalid = append(e.invalid, fmt.Sprintf("%s=%q is not a duration", key, raw))
+		return fallback
+	}
+	return value
 }
 
 func (e *Env) parseInt(key, raw string, onError int) int {

@@ -5,6 +5,8 @@ import "vita/internal/config"
 const (
 	defaultWorkers           = 4
 	defaultRequestsPerMinute = 15
+	defaultModel             = "gemini-3.1-flash-lite"
+	defaultVerbose           = false
 )
 
 type Config struct {
@@ -12,6 +14,8 @@ type Config struct {
 	NatsURL           string
 	Workers           int
 	RequestsPerMinute int
+	Model             string
+	Verbose           bool
 }
 
 func LoadConfig() (Config, error) {
@@ -21,6 +25,8 @@ func LoadConfig() (Config, error) {
 
 	workers := env.DefaultInt("ANALYSIS_WORKERS", defaultWorkers)
 	requestsPerMinute := env.DefaultInt("ANALYSIS_REQUESTS_PER_MINUTE", defaultRequestsPerMinute)
+	model := env.Default("ANALYSIS_MODEL", defaultModel)
+	verbose := env.DefaultBool("ANALYSIS_VERBOSE", defaultVerbose)
 
 	natsHost := env.Default("NATS_HOST", "localhost")
 	natsPort := env.Default("NATS_PORT", config.DefaultNatsPort)
@@ -34,5 +40,7 @@ func LoadConfig() (Config, error) {
 		NatsURL:           config.NatsURL(natsHost, natsPort),
 		Workers:           workers,
 		RequestsPerMinute: requestsPerMinute,
+		Model:             model,
+		Verbose:           verbose,
 	}, nil
 }

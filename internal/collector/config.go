@@ -1,13 +1,18 @@
 package collector
 
 import (
+	"time"
+
 	"vita/internal/collector/migrations"
 	"vita/internal/config"
 )
 
+const defaultCheckInterval = time.Minute
+
 type Config struct {
 	CollectionDSN string
 	NatsURL       string
+	CheckInterval time.Duration
 }
 
 func LoadConfig() (Config, error) {
@@ -24,6 +29,8 @@ func LoadConfig() (Config, error) {
 	natsHost := env.Default("NATS_HOST", "localhost")
 	natsPort := env.Default("NATS_PORT", config.DefaultNatsPort)
 
+	checkInterval := env.DefaultDuration("COLLECTOR_CHECK_INTERVAL", defaultCheckInterval)
+
 	if err := env.Err(); err != nil {
 		return Config{}, err
 	}
@@ -31,5 +38,6 @@ func LoadConfig() (Config, error) {
 	return Config{
 		CollectionDSN: config.PostgresDSN(databaseHost, databasePort, databaseUser, databasePassword, databaseName, databaseSSLMode),
 		NatsURL:       config.NatsURL(natsHost, natsPort),
+		CheckInterval: checkInterval,
 	}, nil
 }

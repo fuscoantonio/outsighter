@@ -44,20 +44,28 @@ run-collector: build-collector
 
 run-analysis: build-analysis
 	@mkdir -p data/logs
-	$(LOCAL_ENV) ./bin/analysis -v 2>&1 | tee -a data/logs/analysis.log
+	$(LOCAL_ENV) ANALYSIS_VERBOSE=true ./bin/analysis 2>&1 | tee -a data/logs/analysis.log
 
 run-event: build-event
 	@mkdir -p data/logs
 	$(LOCAL_ENV) ./bin/event 2>&1 | tee -a data/logs/event.log
 
+COMPOSE = docker compose -f deployments/docker-compose.yml -f deployments/docker-compose.local.yml
+
 infra-up:
-	docker compose -f deployments/docker-compose.yml up -d
+	$(COMPOSE) up -d
 
 infra-down:
-	docker compose -f deployments/docker-compose.yml down
+	$(COMPOSE) down
 
 infra-reset:
-	docker compose -f deployments/docker-compose.yml down -v
+	$(COMPOSE) down -v
+
+stack-up:
+	$(COMPOSE) --profile app up -d --build
+
+stack-down:
+	$(COMPOSE) --profile app down
 
 # Each store migrates independently; DB selects one (collection, events, all).
 DB ?= all
@@ -105,4 +113,4 @@ pipeline-status:
         run-collector run-analysis run-event \
         migrate migrate-down migrate-status \
         infra-up infra-down infra-reset \
-        prune-documents pipeline-status psql-events psql-collection
+        stack-up stack-down prune-documents pipeline-status psql-events psql-collection

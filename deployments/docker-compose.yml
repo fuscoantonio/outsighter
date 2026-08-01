@@ -1,4 +1,81 @@
 services:
+  migrate-collection:
+    image: ghcr.io/fuscoantonio/migrate:${IMAGE_TAG:-latest}
+    container_name: migrate-collection
+    profiles: [app]
+    restart: "no"
+    command: ["-db", "collection", "-action", "up"]
+    env_file:
+      - env/migrate.env
+      - env/secrets.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  migrate-events:
+    image: ghcr.io/fuscoantonio/migrate:${IMAGE_TAG:-latest}
+    container_name: migrate-events
+    profiles: [app]
+    restart: "no"
+    command: ["-db", "events", "-action", "up"]
+    env_file:
+      - env/migrate.env
+      - env/secrets.env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  collector:
+    image: ghcr.io/fuscoantonio/collector:${IMAGE_TAG:-latest}
+    container_name: collector
+    profiles: [app]
+    restart: unless-stopped
+    labels:
+      logs: service
+    env_file:
+      - env/common.env
+      - env/collector.env
+      - env/secrets.env
+    volumes:
+      - ../config:/app/config:ro
+    depends_on:
+      migrate-collection:
+        condition: service_completed_successfully
+      nats:
+        condition: service_healthy
+
+  analysis:
+    image: ghcr.io/fuscoantonio/analysis:${IMAGE_TAG:-latest}
+    container_name: analysis
+    profiles: [app]
+    restart: unless-stopped
+    labels:
+      logs: service
+    env_file:
+      - env/common.env
+      - env/analysis.env
+      - env/secrets.env
+    depends_on:
+      nats:
+        condition: service_healthy
+
+  event:
+    image: ghcr.io/fuscoantonio/event:${IMAGE_TAG:-latest}
+    container_name: event
+    profiles: [app]
+    restart: unless-stopped
+    labels:
+      logs: service
+    env_file:
+      - env/common.env
+      - env/event.env
+      - env/secrets.env
+    depends_on:
+      migrate-events:
+        condition: service_completed_successfully
+      nats:
+        condition: service_healthy
+
   postgres:
     image: postgis/postgis:17-3.5
     container_name: postgres
@@ -6,8 +83,6 @@ services:
       logs: infra
     environment:
       POSTGRES_PASSWORD: postgres
-    ports:
-      - "5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -22,9 +97,6 @@ services:
     labels:
       logs: infra
     command: ["-js", "-sd", "/data", "-m", "8222"]
-    ports:
-      - "4222:4222"
-      - "8222:8222"
     volumes:
       - nats-data:/data
     healthcheck:
@@ -34,13 +106,9 @@ services:
       retries: 10
 
   loki:
-    build:
-      context: ./observability
-      dockerfile: loki.Dockerfile
+    image: ghcr.io/fuscoantonio/loki:${IMAGE_TAG:-latest}
     container_name: loki
     command: ["-config.file=/etc/loki/loki.yml"]
-    ports:
-      - "3100:3100"
     volumes:
       - ./observability/loki.yml:/etc/loki/loki.yml:ro
       - loki-data:/loki
@@ -71,8 +139,6 @@ services:
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
       GF_USERS_DEFAULT_THEME: dark
-    ports:
-      - "3000:3000"
     volumes:
       - ./observability/grafana:/etc/grafana/provisioning/datasources:ro
       - grafana-data:/var/lib/grafana

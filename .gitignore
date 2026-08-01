@@ -6,3 +6,4 @@ README.md
 __debug_*
 bin/
 data/
+deployments/env/secrets.env

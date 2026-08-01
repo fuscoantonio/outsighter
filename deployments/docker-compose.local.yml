@@ -1,0 +1,40 @@
+services:
+  postgres:
+    ports:
+      - "5432:5432"
+
+  nats:
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+
+  loki:
+    build:
+      context: ..
+      dockerfile: deployments/images/loki.Dockerfile
+    ports:
+      - "3100:3100"
+
+  grafana:
+    ports:
+      - "3000:3000"
+
+  migrate-collection:
+    build:
+      context: ..
+      dockerfile: deployments/images/migrate.Dockerfile
+
+  collector:
+    build:
+      context: ..
+      dockerfile: deployments/images/collector.Dockerfile
+
+  analysis:
+    build:
+      context: ..
+      dockerfile: deployments/images/analysis.Dockerfile
+
+  event:
+    build:
+      context: ..
+      dockerfile: deployments/images/event.Dockerfile
