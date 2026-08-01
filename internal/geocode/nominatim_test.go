@@ -15,7 +15,7 @@ func TestNominatimGeocoderAgainstRealAPI(t *testing.T) {
 		t.Skip("set GEOCODE_LIVE_TEST=1 to run against the real Nominatim API")
 	}
 
-	geocoder := NewNominatimGeocoder("geocode-integration-test/1.0 (local verification run)")
+	geocoder := NewNominatimGeocoder(PublicNominatimURL, "geocode-integration-test/1.0 (local verification run)", 1)
 
 	result, err := geocoder.Geocode(context.Background(), "Piazza dell'Unita d'Italia, Trieste", Bias{})
 	if err != nil {

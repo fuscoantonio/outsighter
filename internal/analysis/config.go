@@ -2,10 +2,16 @@ package analysis
 
 import "vita/internal/config"
 
+const (
+	defaultWorkers           = 4
+	defaultRequestsPerMinute = 15
+)
+
 type Config struct {
-	GeminiAPIKey  string
-	CollectionDSN string
-	NatsURL       string
+	GeminiAPIKey      string
+	NatsURL           string
+	Workers           int
+	RequestsPerMinute int
 }
 
 func LoadConfig() (Config, error) {
@@ -13,23 +19,20 @@ func LoadConfig() (Config, error) {
 
 	geminiAPIKey := env.Require("GEMINI_API_KEY")
 
-	databaseHost := env.Require("COLLECTION_DATABASE_HOST")
-	databasePort := env.Require("COLLECTION_DATABASE_PORT")
-	databaseUser := env.Require("COLLECTION_DATABASE_USER")
-	databasePassword := env.Require("COLLECTION_DATABASE_PASSWORD")
-	databaseName := env.Require("COLLECTION_DATABASE_NAME")
-	databaseSSLMode := env.Require("COLLECTION_DATABASE_SSLMODE")
+	workers := env.DefaultInt("ANALYSIS_WORKERS", defaultWorkers)
+	requestsPerMinute := env.DefaultInt("ANALYSIS_REQUESTS_PER_MINUTE", defaultRequestsPerMinute)
 
-	natsHost := env.Require("NATS_HOST")
-	natsPort := env.Require("NATS_PORT")
+	natsHost := env.Default("NATS_HOST", "localhost")
+	natsPort := env.Default("NATS_PORT", config.DefaultNatsPort)
 
 	if err := env.Err(); err != nil {
 		return Config{}, err
 	}
 
 	return Config{
-		GeminiAPIKey:  geminiAPIKey,
-		CollectionDSN: config.PostgresDSN(databaseHost, databasePort, databaseUser, databasePassword, databaseName, databaseSSLMode),
-		NatsURL:       config.NatsURL(natsHost, natsPort),
+		GeminiAPIKey:      geminiAPIKey,
+		NatsURL:           config.NatsURL(natsHost, natsPort),
+		Workers:           workers,
+		RequestsPerMinute: requestsPerMinute,
 	}, nil
 }

@@ -48,7 +48,7 @@ func TestPublishConsumeRoundTrip(t *testing.T) {
 	t.Cleanup(func() { _ = b.js.DeleteStream(context.Background(), stream) })
 
 	received := make(chan payload, 1)
-	stop, err := b.Consume(ctx, stream, "test-durable", func(_ context.Context, data []byte) error {
+	stop, err := b.Consume(ctx, stream, "test-durable", DefaultConsumerOptions(), func(_ context.Context, data []byte) error {
 		var p payload
 		if err := json.Unmarshal(data, &p); err != nil {
 			return err
@@ -102,7 +102,7 @@ func TestPublishDeduplicatesByID(t *testing.T) {
 		mu    sync.Mutex
 		count int
 	)
-	stop, err := b.Consume(ctx, stream, "test-dedup-durable", func(_ context.Context, _ []byte) error {
+	stop, err := b.Consume(ctx, stream, "test-dedup-durable", DefaultConsumerOptions(), func(_ context.Context, _ []byte) error {
 		mu.Lock()
 		count++
 		mu.Unlock()

@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"strings"
 
+	"golang.org/x/time/rate"
 	"google.golang.org/genai"
 )
 
 type GeminiAnalyzer struct {
-	client *genai.Client
-	config *genai.GenerateContentConfig
+	client  *genai.Client
+	config  *genai.GenerateContentConfig
+	limiter *rate.Limiter
 }
 
 func newGeminiAnalyzer(ctx context.Context, apiKey string, options AnalyzerOptions) (*GeminiAnalyzer, error) {
@@ -31,10 +33,24 @@ func newGeminiAnalyzer(ctx context.Context, apiKey string, options AnalyzerOptio
 		ResponseSchema: mapToGenaiSchema(options.Schema),
 	}
 
-	return &GeminiAnalyzer{client: client, config: config}, nil
+	analyzer := &GeminiAnalyzer{client: client, config: config}
+
+	if options.RequestsPerMinute > 0 {
+		// Burst of one: workers queue on the limiter rather than firing a
+		// clump of calls that the quota rejects.
+		analyzer.limiter = rate.NewLimiter(rate.Limit(float64(options.RequestsPerMinute)/60.0), 1)
+	}
+
+	return analyzer, nil
 }
 
 func (analyzer *GeminiAnalyzer) ExtractEvents(ctx context.Context, req EventExtractionRequest) ([]InferredEvent, error) {
+	if analyzer.limiter != nil {
+		if err := analyzer.limiter.Wait(ctx); err != nil {
+			return nil, fmt.Errorf("waiting for model rate limit: %w", err)
+		}
+	}
+
 	var b strings.Builder
 
 	fmt.Fprintf(&b, "Source of text: %s\n", req.Source)

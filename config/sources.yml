@@ -2,6 +2,11 @@ sources:
   - name: Comune di Trieste
     collector: fvgcomune
     interval: 1h
+    # How far back the very first run reaches. The portal's archive goes back
+    # to 2014 and is overwhelmingly press releases about things that already
+    # happened; upcoming and still-running events are collected regardless of
+    # this window, because collectors judge an event by when it ends.
+    backfill_days: 30
     scope:
       kind: area
       label: "Trieste, Italia"

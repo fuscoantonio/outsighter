@@ -7,9 +7,11 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"vita/internal/analysis"
 	"vita/internal/bus"
+	"vita/internal/cache"
 	"vita/internal/event"
 	eventstore "vita/internal/event/store"
 	"vita/internal/geocode"
@@ -32,8 +34,14 @@ func main() {
 	}
 	defer store.Close()
 
-	geocoder := geocode.NewNominatimGeocoder(cfg.GeocoderUserAgent)
-	resolver := event.NewResolver(store, geocoder)
+	geocoder := geocode.NewNominatimGeocoder(cfg.GeocoderBaseURL, cfg.GeocoderUserAgent, cfg.GeocoderRequestsPerSecond)
+
+	points, err := cache.NewMemory[string, geocode.Point](8192)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	resolver := event.NewResolver(store, geocoder, points)
 
 	broker, err := bus.Connect(ctx, cfg.NatsURL)
 	if err != nil {
@@ -65,7 +73,11 @@ func main() {
 		return nil
 	}
 
-	drain, err := broker.Consume(ctx, bus.StreamExtractions, durableName, handle)
+	options := bus.DefaultConsumerOptions()
+	options.Workers = cfg.Workers
+	options.AckWait = 5 * time.Minute
+
+	drain, err := broker.Consume(ctx, bus.StreamExtractions, durableName, options, handle)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -75,7 +87,7 @@ func main() {
 		log.Printf("%d event(s) have no coordinates yet", pending)
 	}
 
-	log.Printf("event ready: draining %s", bus.SubjectEventsExtracted)
+	log.Printf("event ready: draining %s, %d worker(s)", bus.SubjectEventsExtracted, options.Workers)
 
 	<-ctx.Done()
 	log.Print("shutting down, finishing in-flight work")

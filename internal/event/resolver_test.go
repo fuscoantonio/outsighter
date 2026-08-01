@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"vita/internal/analysis"
+	"vita/internal/cache"
 	"vita/internal/collector"
 	"vita/internal/event/store"
 	"vita/internal/geocode"
@@ -93,6 +95,7 @@ func testExtraction(collectorName, externalID, hash string, events ...analysis.I
 // second live lookup for the same query. delay simulates a slow live provider,
 // for proving nothing holds a transaction open across it.
 type fakeGeocoder struct {
+	mu     sync.Mutex
 	calls  int
 	delay  time.Duration
 	result geocode.Result
@@ -100,7 +103,10 @@ type fakeGeocoder struct {
 }
 
 func (f *fakeGeocoder) Geocode(ctx context.Context, _ string, _ geocode.Bias) (geocode.Result, error) {
+	f.mu.Lock()
 	f.calls++
+	f.mu.Unlock()
+
 	if f.delay > 0 {
 		select {
 		case <-time.After(f.delay):
@@ -109,6 +115,12 @@ func (f *fakeGeocoder) Geocode(ctx context.Context, _ string, _ geocode.Bias) (g
 		}
 	}
 	return f.result, f.err
+}
+
+func (f *fakeGeocoder) callCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.calls
 }
 
 func testEvent(location string) analysis.InferredEvent {
@@ -127,7 +139,7 @@ func TestResolverCachesAfterFirstLookup(t *testing.T) {
 		ResolvedName: "Sala Fittke, Trieste",
 		Provider:     "nominatim",
 	}}
-	resolver := NewResolver(testStore(t), fake)
+	resolver := NewResolver(testStore(t), fake, nil)
 	db := testPool(t)
 	ctx := context.Background()
 
@@ -145,8 +157,8 @@ func TestResolverCachesAfterFirstLookup(t *testing.T) {
 		t.Fatalf("second save: %v", err)
 	}
 
-	if fake.calls != 1 {
-		t.Errorf("geocoder called %d times, want 1 - the second lookup should have hit the cache", fake.calls)
+	if fake.callCount() != 1 {
+		t.Errorf("geocoder called %d times, want 1 - the second lookup should have hit the cache", fake.callCount())
 	}
 
 	var longitude, latitude float64
@@ -167,7 +179,7 @@ func TestResolverCachesAfterFirstLookup(t *testing.T) {
 // called, and the event must not be given a fabricated position.
 func TestResolverSkipsGeocodingWhenLocationEmpty(t *testing.T) {
 	fake := &fakeGeocoder{}
-	resolver := NewResolver(testStore(t), fake)
+	resolver := NewResolver(testStore(t), fake, nil)
 	db := testPool(t)
 	ctx := context.Background()
 
@@ -178,8 +190,8 @@ func TestResolverSkipsGeocodingWhenLocationEmpty(t *testing.T) {
 		t.Fatalf("saving: %v", err)
 	}
 
-	if fake.calls != 0 {
-		t.Errorf("geocoder called %d times, want 0 - there was no location to geocode", fake.calls)
+	if fake.callCount() != 0 {
+		t.Errorf("geocoder called %d times, want 0 - there was no location to geocode", fake.callCount())
 	}
 
 	var geomIsNull bool
@@ -200,7 +212,7 @@ func TestResolverSkipsGeocodingWhenLocationEmpty(t *testing.T) {
 // event - it stays ungeocoded rather than aborting the whole extraction.
 func TestResolverDegradesGracefullyOnGeocoderError(t *testing.T) {
 	fake := &fakeGeocoder{err: fmt.Errorf("nominatim: connection refused")}
-	resolver := NewResolver(testStore(t), fake)
+	resolver := NewResolver(testStore(t), fake, nil)
 	db := testPool(t)
 	ctx := context.Background()
 
@@ -233,7 +245,7 @@ func TestResolverDoesNotHoldTransactionOpenDuringGeocoding(t *testing.T) {
 			Provider: "nominatim",
 		},
 	}
-	resolver := NewResolver(testStore(t), slow)
+	resolver := NewResolver(testStore(t), slow, nil)
 	db := testPool(t)
 	ctx := context.Background()
 
@@ -269,5 +281,95 @@ func TestResolverDoesNotHoldTransactionOpenDuringGeocoding(t *testing.T) {
 
 	if err := <-done; err != nil {
 		t.Fatalf("saving: %v", err)
+	}
+}
+
+// With several workers running, the same venue can be looked up concurrently
+// by different extractions. singleflight must collapse those into one call -
+// otherwise a rate-limited geocoder gets N identical requests for a venue it
+// only needs to resolve once.
+func TestResolverCollapsesConcurrentLookupsOfSameVenue(t *testing.T) {
+	slow := &fakeGeocoder{
+		delay: 300 * time.Millisecond,
+		result: geocode.Result{
+			Point:    geocode.Point{Longitude: 13.7768, Latitude: 45.6495},
+			Provider: "nominatim",
+		},
+	}
+	resolver := NewResolver(testStore(t), slow, nil)
+	db := testPool(t)
+	ctx := context.Background()
+
+	name := fmt.Sprintf("test_singleflight_%d", time.Now().UnixNano())
+	location := fmt.Sprintf("Contested Venue %d", time.Now().UnixNano())
+	cleanup(t, db, name)
+	cleanupGeocodeCache(t, db, location)
+
+	const concurrent = 6
+	var group sync.WaitGroup
+	for i := range concurrent {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			extraction := testExtraction(name, fmt.Sprint(i), fmt.Sprintf("sha256:%d", i), testEvent(location))
+			if _, err := resolver.Save(ctx, extraction); err != nil {
+				t.Errorf("save %d: %v", i, err)
+			}
+		}()
+	}
+	group.Wait()
+
+	if got := slow.callCount(); got != 1 {
+		t.Errorf("geocoder called %d times for %d concurrent lookups of one venue, want 1", got, concurrent)
+	}
+}
+
+// The in-process cache must answer without consulting the database at all.
+// Proven by deleting the durable cache row between lookups: if the second
+// lookup still resolves, it came from memory.
+func TestResolverMemoryCacheAvoidsDatabase(t *testing.T) {
+	fake := &fakeGeocoder{result: geocode.Result{
+		Point:    geocode.Point{Longitude: 13.7768, Latitude: 45.6495},
+		Provider: "nominatim",
+	}}
+	points, err := cache.NewMemory[string, geocode.Point](128)
+	if err != nil {
+		t.Fatalf("building cache: %v", err)
+	}
+	resolver := NewResolver(testStore(t), fake, points)
+	db := testPool(t)
+	ctx := context.Background()
+
+	name := fmt.Sprintf("test_memcache_%d", time.Now().UnixNano())
+	location := fmt.Sprintf("Hot Venue %d", time.Now().UnixNano())
+	cleanup(t, db, name)
+	cleanupGeocodeCache(t, db, location)
+
+	if _, err := resolver.Save(ctx, testExtraction(name, "1", "sha256:aaa", testEvent(location))); err != nil {
+		t.Fatalf("first save: %v", err)
+	}
+
+	// Remove the durable answer. Only the in-process cache can serve it now.
+	if _, err := db.Exec(ctx, `DELETE FROM geocode_cache WHERE query = $1`, strings.ToLower(location)); err != nil {
+		t.Fatalf("clearing durable cache: %v", err)
+	}
+
+	if _, err := resolver.Save(ctx, testExtraction(name, "2", "sha256:bbb", testEvent(location))); err != nil {
+		t.Fatalf("second save: %v", err)
+	}
+
+	if got := fake.callCount(); got != 1 {
+		t.Errorf("geocoder called %d times, want 1 - the second lookup should have come from memory", got)
+	}
+
+	var longitude float64
+	if err := db.QueryRow(ctx, `
+		SELECT ST_X(e.geom::geometry)
+		FROM event e JOIN event_mention m ON m.event_id = e.id
+		WHERE m.collector = $1 AND m.external_id = '2'`, name).Scan(&longitude); err != nil {
+		t.Fatalf("reading geom: %v", err)
+	}
+	if longitude != 13.7768 {
+		t.Errorf("second event geom = %v, want 13.7768 - memory cache did not supply the point", longitude)
 	}
 }

@@ -66,15 +66,15 @@ func TestSaveLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("first save: %v", err)
 	}
-	if !got.New || got.Changed || !got.Pending {
-		t.Errorf("first save = %+v, want New and Pending", got)
+	if !got.New || got.Changed || got.Dispatched {
+		t.Errorf("first save = %+v, want New and not yet Dispatched", got)
 	}
-	if !got.NeedsAnalysis() {
-		t.Error("a new document should need analysis")
+	if !got.NeedsDispatch() {
+		t.Error("a new document should need dispatch")
 	}
 
-	// Seen again, unchanged, still unanalyzed: not new, not edited, but still
-	// pending - so a publish lost on the way to the broker gets another chance.
+	// Seen again, unchanged, still undispatched: not new, not edited, but
+	// still owed - so a publish lost on the way to the broker gets another try.
 	got, err = s.Save(ctx, testDoc(name, "1", "sha256:aaa"))
 	if err != nil {
 		t.Fatalf("second save: %v", err)
@@ -82,28 +82,28 @@ func TestSaveLifecycle(t *testing.T) {
 	if got.New || got.Changed {
 		t.Errorf("re-seeing unchanged = %+v, want neither New nor Changed", got)
 	}
-	if !got.NeedsAnalysis() {
-		t.Error("an unacked document should still need analysis")
+	if !got.NeedsDispatch() {
+		t.Error("an undispatched document should still need dispatch")
 	}
 
-	// Analyzer acks it.
-	if err := s.MarkAnalyzed(ctx, name, "1", "sha256:aaa"); err != nil {
-		t.Fatalf("marking analyzed: %v", err)
+	// The collector records a successful handoff.
+	if err := s.MarkDispatched(ctx, name, "1", "sha256:aaa"); err != nil {
+		t.Fatalf("marking dispatched: %v", err)
 	}
 
 	// Now re-seeing it unchanged is a no-op.
 	got, err = s.Save(ctx, testDoc(name, "1", "sha256:aaa"))
 	if err != nil {
-		t.Fatalf("save after ack: %v", err)
+		t.Fatalf("save after dispatch: %v", err)
 	}
-	if got.New || got.Changed || got.Pending {
-		t.Errorf("re-seeing an analyzed document = %+v, want all false", got)
+	if got.New || got.Changed || !got.Dispatched {
+		t.Errorf("re-seeing a dispatched document = %+v, want not New, not Changed, Dispatched", got)
 	}
-	if got.NeedsAnalysis() {
-		t.Error("an analyzed, unchanged document must not be re-published")
+	if got.NeedsDispatch() {
+		t.Error("a dispatched, unchanged document must not be re-published")
 	}
 
-	// The source edits it: analyzed_at resets and it flows again.
+	// The source edits it: dispatched_at resets and it flows again.
 	got, err = s.Save(ctx, testDoc(name, "1", "sha256:bbb"))
 	if err != nil {
 		t.Fatalf("save after edit: %v", err)
@@ -114,14 +114,14 @@ func TestSaveLifecycle(t *testing.T) {
 	if !got.Changed {
 		t.Errorf("save after edit = %+v, want Changed", got)
 	}
-	if !got.NeedsAnalysis() {
-		t.Error("an edited document must be re-analyzed")
+	if !got.NeedsDispatch() {
+		t.Error("an edited document must be dispatched again")
 	}
 }
 
-// A late ack carrying a stale hash must not mark the current version analyzed,
-// or an edit would silently never reach the analyzer.
-func TestMarkAnalyzedIsScopedToContentHash(t *testing.T) {
+// Marking with a stale hash must not satisfy the current version, or an edit
+// would silently never reach the broker.
+func TestMarkDispatchedIsScopedToContentHash(t *testing.T) {
 	s := testStore(t)
 	ctx := context.Background()
 
@@ -135,17 +135,17 @@ func TestMarkAnalyzedIsScopedToContentHash(t *testing.T) {
 		t.Fatalf("save edit: %v", err)
 	}
 
-	// Ack for the version that is no longer current.
-	if err := s.MarkAnalyzed(ctx, name, "1", "sha256:aaa"); err != nil {
-		t.Fatalf("stale ack: %v", err)
+	// Marks the version that is no longer current.
+	if err := s.MarkDispatched(ctx, name, "1", "sha256:aaa"); err != nil {
+		t.Fatalf("stale mark: %v", err)
 	}
 
 	got, err := s.Save(ctx, testDoc(name, "1", "sha256:bbb"))
 	if err != nil {
-		t.Fatalf("save after stale ack: %v", err)
+		t.Fatalf("save after stale mark: %v", err)
 	}
-	if !got.NeedsAnalysis() {
-		t.Error("a stale ack must not satisfy the current version")
+	if !got.NeedsDispatch() {
+		t.Error("a stale mark must not satisfy the current version")
 	}
 }
 

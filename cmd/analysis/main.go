@@ -13,7 +13,6 @@ import (
 	"vita/internal/analysis"
 	"vita/internal/bus"
 	"vita/internal/collector"
-	"vita/internal/collector/store"
 )
 
 const durableName = "analysis"
@@ -33,16 +32,13 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	analyzer, err := analysis.NewAnalyzer(ctx, analysis.AnalyzerTypeGemini, cfg.GeminiAPIKey)
+	analyzerOptions := analysis.DefaultAnalyzerOptions()
+	analyzerOptions.RequestsPerMinute = cfg.RequestsPerMinute
+
+	analyzer, err := analysis.NewAnalyzerWithOptions(ctx, analysis.AnalyzerTypeGemini, cfg.GeminiAPIKey, analyzerOptions)
 	if err != nil {
 		log.Fatalf("cannot build analyzer: %v", err)
 	}
-
-	documents, err := store.New(ctx, cfg.CollectionDSN)
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer documents.Close()
 
 	broker, err := bus.Connect(ctx, cfg.NatsURL)
 	if err != nil {
@@ -58,31 +54,34 @@ func main() {
 	}
 
 	worker := &worker{
-		analyzer:  analyzer,
-		documents: documents,
-		broker:    broker,
-		model:     *model,
-		verbose:   *verbose,
+		analyzer: analyzer,
+		broker:   broker,
+		model:    *model,
+		verbose:  *verbose,
 	}
 
-	drain, err := broker.Consume(ctx, bus.StreamDocuments, durableName, worker.handle)
+	options := bus.DefaultConsumerOptions()
+	options.Workers = cfg.Workers
+	options.AckWait = 5 * time.Minute
+
+	drain, err := broker.Consume(ctx, bus.StreamDocuments, durableName, options, worker.handle)
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer drain()
 
-	log.Printf("analysis ready: draining %s with %s", bus.SubjectDocumentsRaw, *model)
+	log.Printf("analysis ready: draining %s with %s, %d worker(s)",
+		bus.SubjectDocumentsRaw, *model, options.Workers)
 
 	<-ctx.Done()
 	log.Print("shutting down, finishing in-flight work")
 }
 
 type worker struct {
-	analyzer  analysis.Analyzer
-	documents *store.Store
-	broker    *bus.Bus
-	model     string
-	verbose   bool
+	analyzer analysis.Analyzer
+	broker   *bus.Bus
+	model    string
+	verbose  bool
 }
 
 func (w *worker) handle(ctx context.Context, data []byte) error {
@@ -116,10 +115,6 @@ func (w *worker) handle(ctx context.Context, data []byte) error {
 	id := doc.Collector + "/" + doc.ExternalID + "/" + doc.ContentHash
 	if err := w.broker.Publish(ctx, bus.SubjectEventsExtracted, id, extraction); err != nil {
 		return err
-	}
-
-	if err := w.documents.MarkAnalyzed(ctx, doc.Collector, doc.ExternalID, doc.ContentHash); err != nil {
-		log.Printf("%s: %v", doc.ExternalID, err)
 	}
 
 	switch {

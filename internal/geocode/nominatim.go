@@ -13,19 +13,25 @@ import (
 	"golang.org/x/time/rate"
 )
 
-const nominatimURL = "https://nominatim.openstreetmap.org/search"
+const PublicNominatimURL = "https://nominatim.openstreetmap.org/search"
 
 type NominatimGeocoder struct {
+	baseURL    string
 	httpClient *http.Client
 	userAgent  string
 	limiter    *rate.Limiter
 }
 
-func NewNominatimGeocoder(userAgent string) *NominatimGeocoder {
+func NewNominatimGeocoder(baseURL, userAgent string, requestsPerSecond int) *NominatimGeocoder {
+	if requestsPerSecond < 1 {
+		requestsPerSecond = 1
+	}
+
 	return &NominatimGeocoder{
+		baseURL:    baseURL,
 		httpClient: &http.Client{Timeout: 10 * time.Second},
 		userAgent:  userAgent,
-		limiter:    rate.NewLimiter(rate.Limit(1), 1),
+		limiter:    rate.NewLimiter(rate.Limit(requestsPerSecond), requestsPerSecond),
 	}
 }
 
@@ -55,7 +61,7 @@ func (g *NominatimGeocoder) Geocode(ctx context.Context, query string, bias Bias
 		params.Set("bounded", "1")
 	}
 
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, nominatimURL+"?"+params.Encode(), nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, g.baseURL+"?"+params.Encode(), nil)
 	if err != nil {
 		return Result{}, fmt.Errorf("building request: %w", err)
 	}

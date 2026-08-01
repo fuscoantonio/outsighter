@@ -19,12 +19,15 @@ import (
 
 const sourcesPath = "config/sources.yml"
 
+const defaultBackfillDays = 30
+
 type sourceConfig struct {
-	Name      string            `yaml:"name"`
-	Collector string            `yaml:"collector"`
-	Interval  string            `yaml:"interval"`
-	Scope     collector.Scope   `yaml:"scope"`
-	Params    map[string]string `yaml:"params"`
+	Name         string            `yaml:"name"`
+	Collector    string            `yaml:"collector"`
+	Interval     string            `yaml:"interval"`
+	Scope        collector.Scope   `yaml:"scope"`
+	BackfillDays int               `yaml:"backfill_days"`
+	Params       map[string]string `yaml:"params"`
 }
 
 type sourcesFile struct {
@@ -78,8 +81,8 @@ func main() {
 		log.Fatal(err)
 	}
 
-	if pending, err := store.PendingAnalysis(ctx); err == nil && pending > 0 {
-		log.Printf("starting with %d document(s) not yet analyzed", pending)
+	if undispatched, err := store.Undispatched(ctx); err == nil && undispatched > 0 {
+		log.Printf("starting with %d document(s) recorded but not handed to the broker", undispatched)
 	}
 
 	log.Printf("collector ready: %d source(s), checking every %s", len(sources), tick)
@@ -112,11 +115,18 @@ func runIfDue(
 	intervals map[string]time.Duration,
 ) {
 	interval := intervals[source.Name]
-	lastRun := lastRuns[source.Name]
+	lastRun, hasRun := lastRuns[source.Name]
 
 	now := time.Now()
-	if !lastRun.IsZero() && now.Sub(lastRun) < interval {
+	if hasRun && now.Sub(lastRun) < interval {
 		return
+	}
+
+	cutoff := lastRun
+	if !hasRun {
+		cutoff = now.AddDate(0, 0, -source.BackfillDays)
+		log.Printf("%s: first run, collecting back to %s (%d days)",
+			source.Name, cutoff.Format(time.DateOnly), source.BackfillDays)
 	}
 
 	collectr, found := registry[source.Name]
@@ -127,7 +137,7 @@ func runIfDue(
 
 	var collected, published int
 
-	collectErr := collectr.Collect(ctx, collector.Params{Since: lastRun, Scope: source.Scope}, func(document collector.Document) error {
+	collectErr := collectr.Collect(ctx, collector.Params{Since: cutoff, Scope: source.Scope}, func(document collector.Document) error {
 		collected++
 
 		document.Collector = source.Collector
@@ -140,7 +150,7 @@ func runIfDue(
 		if err != nil {
 			return err
 		}
-		if !saved.NeedsAnalysis() {
+		if !saved.NeedsDispatch() {
 			return nil
 		}
 
@@ -149,6 +159,10 @@ func runIfDue(
 			return err
 		}
 		published++
+
+		if err := store.MarkDispatched(ctx, document.Collector, document.ExternalID, document.ContentHash); err != nil {
+			log.Printf("%s: %v", source.Name, err)
+		}
 
 		if saved.Changed {
 			log.Printf("%s: %s was edited at the source, re-analyzing", source.Name, document.ExternalID)
@@ -167,12 +181,8 @@ func runIfDue(
 
 	lastRuns[source.Name] = now
 
-	since := "the beginning"
-	if !lastRun.IsZero() {
-		since = lastRun.Format(time.RFC3339)
-	}
 	log.Printf("%s - %s: %d collected, %d published, since %s",
-		source.Collector, source.Name, collected, published, since)
+		source.Collector, source.Name, collected, published, cutoff.Format(time.RFC3339))
 }
 
 var collectorFactories = map[string]func(options map[string]string) collector.Collector{
@@ -216,5 +226,12 @@ func loadSources(path string) ([]sourceConfig, error) {
 	if err := yaml.Unmarshal(data, &file); err != nil {
 		return nil, fmt.Errorf("parsing sources: %w", err)
 	}
+
+	for i := range file.Sources {
+		if file.Sources[i].BackfillDays <= 0 {
+			file.Sources[i].BackfillDays = defaultBackfillDays
+		}
+	}
+
 	return file.Sources, nil
 }

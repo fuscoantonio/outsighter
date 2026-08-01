@@ -19,13 +19,14 @@ CREATE TABLE IF NOT EXISTS document (
     reference_date timestamptz,
     first_seen_at  timestamptz NOT NULL DEFAULT now(),
     last_seen_at   timestamptz NOT NULL DEFAULT now(),
-    analyzed_at    timestamptz,
+    dispatched_at  timestamptz,
+
     PRIMARY KEY (collector, external_id)
 );
 
-CREATE INDEX IF NOT EXISTS document_pending
-    ON document (analyzed_at)
-    WHERE analyzed_at IS NULL;
+CREATE INDEX IF NOT EXISTS document_undispatched
+    ON document (dispatched_at)
+    WHERE dispatched_at IS NULL;
 
 -- +goose Down
 

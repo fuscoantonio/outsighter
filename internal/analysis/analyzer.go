@@ -35,8 +35,9 @@ type InferredEventField struct {
 }
 
 type AnalyzerOptions struct {
-	Instructions string
-	Schema       InferredEventField
+	Instructions      string
+	Schema            InferredEventField
+	RequestsPerMinute int
 }
 
 type EventExtractionRequest struct {
