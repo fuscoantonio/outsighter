@@ -14,25 +14,22 @@ const SIDEBAR_WIDTH = 384
 export default function App() {
 	const isDesktop = useMediaQuery('(min-width: 900px)')
 	const setNow = useAppStore((state) => state.setNow)
+	const load = useAppStore((state) => state.load)
 	const selectedEventId = useAppStore((state) => state.selectedEventId)
 	const sidebarOpen = useAppStore((state) => state.sidebarOpen)
 	const setSidebarOpen = useAppStore((state) => state.setSidebarOpen)
 
 	const [snap, setSnap] = useState<SnapPoint>('half')
 
-	/*
-		"Now" moves on its own, once every fifteen seconds. Everything downstream -
-		which events are live, where the window sits, what the pins are doing - is
-		derived from it, so this one interval is what makes the screen feel like it
-		is watching something rather than showing a snapshot.
-	*/
+	useEffect(() => {
+		void load()
+	}, [load])
+
 	useEffect(() => {
 		const interval = window.setInterval(() => setNow(Date.now()), 15_000)
 		return () => window.clearInterval(interval)
 	}, [setNow])
 
-	// Selecting a pin on a phone has to reveal the card, which is behind the
-	// sheet while it is peeking.
 	const previousSelection = useRef<string | null>(null)
 	useEffect(() => {
 		const isNewSelection =
@@ -40,8 +37,6 @@ export default function App() {
 		previousSelection.current = selectedEventId
 		if (!isNewSelection) return
 
-		// Clicking a pin has to reveal the card, wherever it is hiding: behind a
-		// peeking sheet on a phone, or inside a collapsed sidebar on a desktop.
 		if (isDesktop) {
 			if (!sidebarOpen) setSidebarOpen(true)
 		} else if (snap === 'peek') {
@@ -49,8 +44,6 @@ export default function App() {
 		}
 	}, [selectedEventId, isDesktop, snap, sidebarOpen, setSidebarOpen])
 
-	// How much of the map is covered, so a selected pin is never eased to a
-	// point that sits under the sheet or the sidebar.
 	const bottomInset = isDesktop
 		? 128
 		: Math.round(window.innerHeight * Math.min(SNAP_FRACTION[snap], 0.55))
@@ -73,21 +66,10 @@ export default function App() {
 								: `translateX(-${SIDEBAR_WIDTH}px)`,
 						}}
 					>
-						{/*
-							`inert` goes on the content, not on the <aside>: aria-hidden or
-							inert on the whole panel would take the reopen button down with
-							it, since neither can be undone by a descendant.
-						*/}
 						<div className="min-h-0 flex-1" inert={!sidebarOpen}>
 							<Panel />
 						</div>
 
-						{/*
-							The handle lives on the sidebar's outer edge and travels with it,
-							so collapsing turns the same control into a tab at the screen
-							edge. One element, one position to reason about, and it is always
-							where the panel it belongs to last was.
-						*/}
 						<button
 							type="button"
 							onClick={() => setSidebarOpen(!sidebarOpen)}
@@ -142,7 +124,6 @@ export default function App() {
 	)
 }
 
-/** A count, top-right, so the map alone answers "is anything on?". */
 function MapLegend() {
 	const visibleEvents = useVisibleEvents()
 	const placed = visibleEvents.filter((event) => event.point).length

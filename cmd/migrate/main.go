@@ -22,13 +22,18 @@ import (
 )
 
 type store struct {
-	name string
-	fsys fs.FS
+	name       string
+	fsys       fs.FS
+	extensions []string
 }
 
 var stores = map[string]store{
-	collectormigrations.Database: {collectormigrations.Database, collectormigrations.FS},
-	eventmigrations.Database:     {eventmigrations.Database, eventmigrations.FS},
+	collectormigrations.Database: {
+		collectormigrations.Database, collectormigrations.FS, collectormigrations.Extensions,
+	},
+	eventmigrations.Database: {
+		eventmigrations.Database, eventmigrations.FS, eventmigrations.Extensions,
+	},
 }
 
 func main() {
@@ -53,18 +58,109 @@ func main() {
 	}
 
 	ctx := context.Background()
-	dsn := func(db string) string {
-		return config.PostgresDSN(*host, *port, *user, *pass, db, *sslMode)
-	}
+	adminDSN := config.PostgresDSN(*host, *port, *user, *pass, "postgres", *sslMode)
 
 	for _, s := range targets {
-		if err := ensureDatabase(ctx, dsn("postgres"), s.name); err != nil {
+		prefix := strings.ToUpper(s.name)
+		role := s.name
+		rolePassword := envOr(prefix+"_DATABASE_PASSWORD", s.name)
+		schema := envOr(prefix+"_DATABASE_SCHEMA", s.name)
+
+		if err := ensureRole(ctx, adminDSN, role, rolePassword); err != nil {
 			log.Fatalf("%s: %v", s.name, err)
 		}
-		if err := run(ctx, s, dsn(s.name), *action); err != nil {
+		if err := ensureDatabase(ctx, adminDSN, s.name, role); err != nil {
+			log.Fatalf("%s: %v", s.name, err)
+		}
+
+		targetAdminDSN := config.PostgresDSN(*host, *port, *user, *pass, s.name, *sslMode)
+		if err := ensureSchema(ctx, targetAdminDSN, s, schema, role); err != nil {
+			log.Fatalf("%s: %v", s.name, err)
+		}
+
+		serviceDSN := config.PostgresDSN(*host, *port, role, rolePassword, s.name, *sslMode)
+		if err := run(ctx, s, serviceDSN, *action); err != nil {
 			log.Fatalf("%s: %v", s.name, err)
 		}
 	}
+}
+
+func ensureRole(ctx context.Context, adminDSN, role, password string) error {
+	db, err := sql.Open("pgx", adminDSN)
+	if err != nil {
+		return fmt.Errorf("opening admin connection: %w", err)
+	}
+	defer db.Close()
+
+	var exists bool
+	err = db.QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1)`, role).Scan(&exists)
+	if err != nil {
+		return fmt.Errorf("checking for role: %w", err)
+	}
+
+	template := "CREATE ROLE %I LOGIN PASSWORD %L"
+	if exists {
+		template = "ALTER ROLE %I WITH LOGIN PASSWORD %L"
+	}
+
+	var statement string
+	err = db.QueryRowContext(ctx,
+		`SELECT format($1::text, $2::text, $3::text)`, template, role, password).Scan(&statement)
+	if err != nil {
+		return fmt.Errorf("building role statement: %w", err)
+	}
+	if _, err := db.ExecContext(ctx, statement); err != nil {
+		return fmt.Errorf("ensuring role: %w", err)
+	}
+
+	if !exists {
+		log.Printf("%s: created role", role)
+	}
+	return nil
+}
+
+func ensureSchema(ctx context.Context, adminDSN string, s store, schema, role string) error {
+	db, err := sql.Open("pgx", adminDSN)
+	if err != nil {
+		return fmt.Errorf("opening admin connection: %w", err)
+	}
+	defer db.Close()
+
+	for _, extension := range s.extensions {
+		var statement string
+		err := db.QueryRowContext(ctx,
+			`SELECT format('CREATE EXTENSION IF NOT EXISTS %I', $1::text)`, extension).Scan(&statement)
+		if err != nil {
+			return fmt.Errorf("building extension statement: %w", err)
+		}
+		if _, err := db.ExecContext(ctx, statement); err != nil {
+			return fmt.Errorf("installing extension %s: %w", extension, err)
+		}
+	}
+
+	var statement string
+	err = db.QueryRowContext(ctx,
+		`SELECT format('CREATE SCHEMA IF NOT EXISTS %I AUTHORIZATION %I', $1::text, $2::text)`,
+		schema, role).Scan(&statement)
+	if err != nil {
+		return fmt.Errorf("building schema statement: %w", err)
+	}
+	if _, err := db.ExecContext(ctx, statement); err != nil {
+		return fmt.Errorf("creating schema: %w", err)
+	}
+
+	err = db.QueryRowContext(ctx,
+		`SELECT format('ALTER ROLE %I IN DATABASE %I SET search_path = %I, public', $1::text, $2::text, $3::text)`,
+		role, s.name, schema).Scan(&statement)
+	if err != nil {
+		return fmt.Errorf("building search_path statement: %w", err)
+	}
+	if _, err := db.ExecContext(ctx, statement); err != nil {
+		return fmt.Errorf("setting search_path: %w", err)
+	}
+
+	return nil
 }
 
 func run(ctx context.Context, s store, dsn, action string) error {
@@ -139,7 +235,7 @@ func run(ctx context.Context, s store, dsn, action string) error {
 	return nil
 }
 
-func ensureDatabase(ctx context.Context, adminDSN, name string) error {
+func ensureDatabase(ctx context.Context, adminDSN, name, role string) error {
 	db, err := sql.Open("pgx", adminDSN)
 	if err != nil {
 		return fmt.Errorf("opening admin connection: %w", err)
@@ -151,14 +247,25 @@ func ensureDatabase(ctx context.Context, adminDSN, name string) error {
 	if err != nil {
 		return fmt.Errorf("checking for database: %w", err)
 	}
+
+	template := "CREATE DATABASE %I OWNER %I"
 	if exists {
-		return nil
+		template = "ALTER DATABASE %I OWNER TO %I"
 	}
 
-	if _, err := db.ExecContext(ctx, fmt.Sprintf("CREATE DATABASE %q", name)); err != nil {
-		return fmt.Errorf("creating database: %w", err)
+	var statement string
+	err = db.QueryRowContext(ctx,
+		`SELECT format($1::text, $2::text, $3::text)`, template, name, role).Scan(&statement)
+	if err != nil {
+		return fmt.Errorf("building database statement: %w", err)
 	}
-	log.Printf("%s: created database", name)
+	if _, err := db.ExecContext(ctx, statement); err != nil {
+		return fmt.Errorf("ensuring database: %w", err)
+	}
+
+	if !exists {
+		log.Printf("%s: created database owned by %s", name, role)
+	}
 	return nil
 }
 

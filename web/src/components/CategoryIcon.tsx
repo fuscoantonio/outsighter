@@ -5,16 +5,9 @@ interface CategoryIconProps {
 	category: CategoryId
 	size?: number
 	className?: string
-	/** Overrides `currentColor`. The glyph is the legend, so it usually wants
-	 *  the category's own colour even when its surroundings are muted. */
 	color?: string
 }
 
-/**
- * The same glyph the map draws, as inline SVG. Sharing the path data with
- * map/icons.ts is what makes the filter chips a real legend: a symbol can
- * never mean one thing on the map and another in the sidebar.
- */
 export function CategoryIcon({
 	category,
 	size = 11,

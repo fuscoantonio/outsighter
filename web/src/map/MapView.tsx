@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
 	MapLibreMap,
 	Popup,
@@ -7,14 +8,13 @@ import {
 	type MapLayerMouseEvent,
 	type MapMouseEvent,
 } from 'maplibre-gl'
-// The stylesheet is imported in index.css, into a cascade layer - see the note
-// there. Importing it here instead would put it back above every utility.
 
 import { useAppStore, windowBounds } from '../state/store'
 import { useVisibleEvents } from '../state/selectors'
-import { SCOPE_BOUNDS } from '../fixtures/events'
+import { SCOPE_BOUNDS } from '../domain/scope'
 import { BASEMAP_STYLE, addPaperWash } from './basemap'
 import { addCategoryIcons } from './icons'
+import { HoverPreview } from '../components/HoverPreview'
 import {
 	DOT_LAYER,
 	EVENT_SOURCE,
@@ -26,17 +26,11 @@ import {
 	toFeatureCollection,
 } from './layers'
 
-/*
-	React never renders a marker here. It creates the map once, then pushes
-	scalars into it - a filter expression, a paint property, a camera target.
-	Every pin lives in a GeoJSON source and is drawn by the GPU, which is why the
-	cost of showing five hundred events is the same as showing five.
-*/
+const PREVIEW_DELAY = 320
+const PREVIEW_GRACE = 140
 
 interface MapViewProps {
-	/** Bottom padding for the mobile sheet, so a selected pin is never under it. */
 	bottomInset: number
-	/** Left padding for the desktop sidebar. */
 	leftInset: number
 }
 
@@ -46,7 +40,17 @@ export function MapView({ bottomInset, leftInset }: MapViewProps) {
 	const readyRef = useRef(false)
 	const popupRef = useRef<Popup | null>(null)
 
+	const previewHost = useMemo(
+		() => (typeof document === 'undefined' ? null : document.createElement('div')),
+		[],
+	)
+	const [hoveredId, setHoveredId] = useState<string | null>(null)
+	const showTimerRef = useRef(0)
+	const hideTimerRef = useRef(0)
+	const pendingRef = useRef<string | null>(null)
+
 	const events = useAppStore((state) => state.events)
+	const eventsById = useAppStore((state) => state.eventsById)
 	const now = useAppStore((state) => state.now)
 	const timeWindow = useAppStore((state) => state.window)
 	const activeCategories = useAppStore((state) => state.activeCategories)
@@ -56,12 +60,14 @@ export function MapView({ bottomInset, leftInset }: MapViewProps) {
 
 	const visibleEvents = useVisibleEvents()
 
-	// Insets are read inside map callbacks that must not be re-registered on
-	// every layout change, so they travel through a ref rather than a closure.
+	const hoveredEvent = useMemo(
+		() => (hoveredId ? (eventsById.get(hoveredId) ?? null) : null),
+		[hoveredId, eventsById],
+	)
+
 	const insetRef = useRef({ bottomInset, leftInset })
 	insetRef.current = { bottomInset, leftInset }
 
-	// ---- create once ----------------------------------------------------
 	useEffect(() => {
 		if (!containerRef.current || mapRef.current) return
 
@@ -71,8 +77,6 @@ export function MapView({ bottomInset, leftInset }: MapViewProps) {
 			bounds: SCOPE_BOUNDS,
 			fitBoundsOptions: { padding: 48 },
 			attributionControl: { compact: true },
-			// The basemap is a backdrop; tilting and rotating it only ever loses
-			// people on a screen whose whole job is "where is this".
 			pitchWithRotate: false,
 			dragRotate: false,
 			touchZoomRotate: true,
@@ -81,10 +85,6 @@ export function MapView({ bottomInset, leftInset }: MapViewProps) {
 		mapRef.current = map
 
 		map.on('load', () => {
-			// Re-fit now that the panels are laid out. The constructor fits to the
-			// whole container, which on a phone puts the entire city underneath the
-			// bottom sheet. Done once, on load - the camera must not jump every time
-			// the sheet is dragged.
 			const { bottomInset: bottom, leftInset: left } = insetRef.current
 			map.fitBounds(SCOPE_BOUNDS, {
 				padding: { top: 32, right: 32, bottom: bottom + 24, left: left + 32 },
@@ -97,13 +97,10 @@ export function MapView({ bottomInset, leftInset }: MapViewProps) {
 				type: 'geojson',
 				data: toFeatureCollection(useAppStore.getState().events),
 			})
-			// Images must exist before the symbol layer names them, or MapLibre
-			// warns once per feature per frame about the missing image.
 			addCategoryIcons(map)
 			addEventLayers(map, useAppStore.getState().now)
 			readyRef.current = true
 
-			// Force a first filter/selection pass now that the layers exist.
 			const state = useAppStore.getState()
 			const { from, to } = windowBounds(state.now, state.window)
 			const filter = buildFilter(from, to, state.activeCategories, null)
@@ -115,35 +112,57 @@ export function MapView({ bottomInset, leftInset }: MapViewProps) {
 			])
 		})
 
-		const onEnter = (event: MapLayerMouseEvent) => {
-			map.getCanvas().style.cursor = 'pointer'
-			const feature = event.features?.[0] as MapGeoJSONFeature | undefined
-			if (!feature) return
+		const showPreview = (id: string, at: [number, number]) => {
+			if (!popupRef.current) {
+				popupRef.current = new Popup({
+					closeButton: false,
+					closeOnClick: false,
+					offset: 16,
+					maxWidth: 'none',
+					className: 'event-preview',
+					anchor: undefined,
+				})
+				if (previewHost) popupRef.current.setDOMContent(previewHost)
+			}
+			popupRef.current.setLngLat(at).addTo(map)
+			setHoveredId(id)
+		}
 
-			// Hover affordance only; touch devices go straight to the card.
+		const onMove = (event: MapLayerMouseEvent) => {
+			map.getCanvas().style.cursor = 'pointer'
+
 			if (!window.matchMedia('(hover: hover)').matches) return
 
-			const geometry = feature.geometry as {
-				type: 'Point'
-				coordinates: [number, number]
-			}
+			const feature = event.features?.[0] as MapGeoJSONFeature | undefined
+			const id = feature?.properties?.id
+			if (!feature || !id) return
+			if (String(id) === pendingRef.current) return
 
-			popupRef.current?.remove()
-			popupRef.current = new Popup({
-				closeButton: false,
-				closeOnClick: false,
-				offset: 14,
-				className: 'event-tip',
-			})
-				.setLngLat(geometry.coordinates)
-				.setText(String(feature.properties.title ?? ''))
-				.addTo(map)
+			pendingRef.current = String(id)
+			window.clearTimeout(hideTimerRef.current)
+			window.clearTimeout(showTimerRef.current)
+
+			const at = (feature.geometry as { coordinates: [number, number] })
+				.coordinates
+
+			if (popupRef.current) showPreview(String(id), at)
+			else {
+				showTimerRef.current = window.setTimeout(
+					() => showPreview(String(id), at),
+					PREVIEW_DELAY,
+				)
+			}
 		}
 
 		const onLeave = () => {
 			map.getCanvas().style.cursor = ''
-			popupRef.current?.remove()
-			popupRef.current = null
+			pendingRef.current = null
+			window.clearTimeout(showTimerRef.current)
+			hideTimerRef.current = window.setTimeout(() => {
+				popupRef.current?.remove()
+				popupRef.current = null
+				setHoveredId(null)
+			}, PREVIEW_GRACE)
 		}
 
 		const onClick = (event: MapLayerMouseEvent) => {
@@ -151,11 +170,10 @@ export function MapView({ bottomInset, leftInset }: MapViewProps) {
 			if (feature?.properties?.id) select(String(feature.properties.id))
 		}
 
-		map.on('mouseenter', DOT_LAYER, onEnter)
+		map.on('mousemove', DOT_LAYER, onMove)
 		map.on('mouseleave', DOT_LAYER, onLeave)
 		map.on('click', DOT_LAYER, onClick)
 
-		// Clicking empty map is the natural "never mind".
 		map.on('click', (event: MapMouseEvent) => {
 			const hits = map.queryRenderedFeatures(event.point, {
 				layers: [DOT_LAYER],
@@ -164,14 +182,15 @@ export function MapView({ bottomInset, leftInset }: MapViewProps) {
 		})
 
 		return () => {
+			window.clearTimeout(showTimerRef.current)
+			window.clearTimeout(hideTimerRef.current)
 			popupRef.current?.remove()
 			map.remove()
 			mapRef.current = null
 			readyRef.current = false
 		}
-	}, [select])
+	}, [select, previewHost])
 
-	// ---- data changes (rare) --------------------------------------------
 	useEffect(() => {
 		const map = mapRef.current
 		if (!map || !readyRef.current) return
@@ -179,14 +198,11 @@ export function MapView({ bottomInset, leftInset }: MapViewProps) {
 		source?.setData(toFeatureCollection(events))
 	}, [events])
 
-	// ---- filter changes (continuous, during scrubbing) -------------------
 	useEffect(() => {
 		const map = mapRef.current
 		if (!map || !readyRef.current) return
 
 		const { from, to } = windowBounds(now, timeWindow)
-		// Only pay for id-matching when a search is actually active; otherwise the
-		// filter stays a pure numeric comparison the GPU handles on its own.
 		const matchedIds = query.trim()
 			? visibleEvents.map((event) => event.id)
 			: null
@@ -206,14 +222,12 @@ export function MapView({ bottomInset, leftInset }: MapViewProps) {
 		])
 	}, [now, timeWindow, activeCategories, query, visibleEvents, selectedEventId])
 
-	// ---- "live" recolouring as now moves --------------------------------
 	useEffect(() => {
 		const map = mapRef.current
 		if (!map || !readyRef.current) return
 		refreshLiveState(map, now)
 	}, [now])
 
-	// ---- the breath -----------------------------------------------------
 	useEffect(() => {
 		const map = mapRef.current
 		if (!map) return
@@ -225,8 +239,6 @@ export function MapView({ bottomInset, leftInset }: MapViewProps) {
 			frame = requestAnimationFrame(tick)
 			if (!readyRef.current || !map.getLayer(HALO_LAYER)) return
 
-			// 2.4s period, matching the CSS pulse on the list rows so the two
-			// surfaces breathe together rather than beating against each other.
 			const phase = ((time - start) % 2400) / 2400
 			const wave = (1 - Math.cos(phase * Math.PI * 2)) / 2
 
@@ -252,21 +264,17 @@ export function MapView({ bottomInset, leftInset }: MapViewProps) {
 		return () => cancelAnimationFrame(frame)
 	}, [])
 
-	// ---- follow the selection -------------------------------------------
 	useEffect(() => {
 		const map = mapRef.current
 		if (!map || !readyRef.current || !selectedEventId) return
 
-		const event = events.find((candidate) => candidate.id === selectedEventId)
+		const event = eventsById.get(selectedEventId)
 		if (!event?.point) return
 
 		const { bottomInset: bottom, leftInset: left } = insetRef.current
 		const projected = map.project(event.point)
 		const bounds = map.getContainer().getBoundingClientRect()
 
-		// Only move the camera when the pin is actually hidden - behind the sheet,
-		// behind the sidebar, or off screen. Recentring a pin the user can already
-		// see is disorienting, and they usually clicked it *because* they see it.
 		const obscured =
 			projected.x < left + 24 ||
 			projected.x > bounds.width - 24 ||
@@ -280,7 +288,14 @@ export function MapView({ bottomInset, leftInset }: MapViewProps) {
 			duration: 520,
 			padding: { top: 24, right: 24, bottom, left },
 		})
-	}, [selectedEventId, events])
+	}, [selectedEventId, eventsById])
 
-	return <div ref={containerRef} className="absolute inset-0" />
+	return (
+		<>
+			<div ref={containerRef} className="absolute inset-0" />
+			{hoveredEvent &&
+				previewHost &&
+				createPortal(<HoverPreview event={hoveredEvent} now={now} />, previewHost)}
+		</>
+	)
 }

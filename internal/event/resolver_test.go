@@ -21,7 +21,7 @@ import (
 func testDSN() string {
 	dsn := os.Getenv("EVENTS_DSN")
 	if dsn == "" {
-		dsn = "postgres://postgres:postgres@localhost:5432/events?sslmode=disable"
+		dsn = "postgres://events:events@localhost:5432/events?sslmode=disable"
 	}
 	return dsn
 }

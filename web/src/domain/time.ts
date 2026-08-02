@@ -1,23 +1,12 @@
 import { COPY, LOCALE } from '../copy'
+import { SCOPE_TIMEZONE } from './scope'
+import { CATEGORY_COLOR } from './categories'
 import type { CategoryId, PreparedEvent, Event } from './event'
-
-/*
-	Times are always rendered in the scope's timezone, never the viewer's. An
-	event in Trieste starts at 21:00 in Trieste whether you are reading from
-	Trieste or from Tokyo, and showing a viewer-local time would silently
-	misreport it. This mirrors `scope.timezone` in config/sources.yml.
-*/
-export const SCOPE_TIMEZONE = 'Europe/Rome'
 
 export const MINUTE = 60_000
 export const HOUR = 60 * MINUTE
 export const DAY = 24 * HOUR
 
-/*
-	How long a thing lasts when nobody said. The analyzer is asked to infer an
-	end time and often cannot, but an event with no end cannot be placed in a
-	time window at all - so a category-shaped guess beats dropping it.
-*/
 const DEFAULT_DURATION: Partial<Record<CategoryId, number>> = {
 	sport: 2 * HOUR,
 	music: 3 * HOUR,
@@ -34,9 +23,14 @@ const DEFAULT_DURATION: Partial<Record<CategoryId, number>> = {
 }
 const FALLBACK_DURATION = 2 * HOUR
 
+const FALLBACK_CATEGORY: CategoryId = 'social'
+
 export function prepareEvent(event: Event): PreparedEvent {
 	const startMs = event.startTime ? Date.parse(event.startTime) : Number.NaN
-	const primaryCategory = event.categories[0] ?? ('social' as CategoryId)
+
+	const first = event.categories[0]
+	const primaryCategory =
+		first && first in CATEGORY_COLOR ? first : FALLBACK_CATEGORY
 
 	let endMs = event.endTime ? Date.parse(event.endTime) : Number.NaN
 	if (Number.isNaN(endMs) && !Number.isNaN(startMs)) {
@@ -44,21 +38,30 @@ export function prepareEvent(event: Event): PreparedEvent {
 			startMs + (DEFAULT_DURATION[primaryCategory] ?? FALLBACK_DURATION)
 	}
 
+	const searchText = [
+		event.title,
+		event.subtitle ?? '',
+		event.locationText ?? '',
+		event.organizer ?? '',
+		event.tags.join(' '),
+	]
+		.join(' ')
+		.toLowerCase()
+
 	return {
 		...event,
 		startMs,
 		endMs,
 		primaryCategory,
 		hasPoint: event.point !== null,
+		searchText,
 	}
 }
 
-/** An event is placeable only if we know when it starts. */
 export function isPlaceable(event: PreparedEvent): boolean {
 	return !Number.isNaN(event.startMs)
 }
 
-/** Half-open overlap: the event is under way at some point inside the window. */
 export function overlapsWindow(
 	event: PreparedEvent,
 	from: number,
@@ -71,10 +74,6 @@ export function isLive(event: PreparedEvent, now: number): boolean {
 	return event.startMs <= now && event.endMs > now
 }
 
-/*
-	Formatters are built once. `Intl.DateTimeFormat` construction is genuinely
-	expensive and these are called per row on every render of a virtualised list.
-*/
 const clockFormat = new Intl.DateTimeFormat(LOCALE, {
 	hour: '2-digit',
 	minute: '2-digit',
@@ -109,8 +108,6 @@ export function fullDate(ms: number): string {
 }
 
 function dayOffset(ms: number, now: number): number {
-	// Comparing calendar days in the scope timezone, not elapsed hours: 23:50 and
-	// 00:10 are a day apart even though they are twenty minutes apart.
 	const a = dayKeyFormat.format(ms)
 	const b = dayKeyFormat.format(now)
 	if (a === b) return 0
@@ -119,10 +116,6 @@ function dayOffset(ms: number, now: number): number {
 	)
 }
 
-/**
- * How an event's start time is phrased, honouring what the source actually
- * knew. A source that said "sometime Saturday" must not be rendered as 00:00.
- */
 export function describeStart(event: PreparedEvent, now: number): string {
 	if (!isPlaceable(event)) return COPY.time.noDate
 
@@ -151,7 +144,6 @@ export function describeStart(event: PreparedEvent, now: number): string {
 	return dayLabel ? COPY.time.onDayAt(dayLabel, timeLabel) : timeLabel
 }
 
-/** The short relative line: "in 20 min", "ends in 1h", "3h ago". */
 export function describeRelative(event: PreparedEvent, now: number): string {
 	if (!isPlaceable(event)) return ''
 
@@ -176,7 +168,6 @@ function humanGap(ms: number): string {
 	}
 	if (ms < DAY) {
 		const hours = ms / HOUR
-		// "1.5h" is noise; "2h" is a decision. Round to the half only under 3h.
 		const label =
 			hours < 3
 				? (Math.round(hours * 2) / 2).toString().replace('.5', '½')
@@ -187,11 +178,6 @@ function humanGap(ms: number): string {
 	return days === 1 ? COPY.time.oneDay : COPY.time.days(days)
 }
 
-/**
- * `undated` is never produced by `groupEvents` - events with no usable start
- * time can't be bucketed by time. The list appends it from its own selector,
- * and it lives in this union so collapsed-section state has one type.
- */
 export type EventGroupId = 'live' | 'soon' | 'later' | 'past' | 'undated'
 
 export interface EventGroup {
@@ -200,13 +186,6 @@ export interface EventGroup {
 	events: PreparedEvent[]
 }
 
-
-
-/**
- * Which section an event belongs to. The single definition of that rule -
- * grouping the list and re-opening a folded section when its event gets
- * selected both go through here, so the two can never drift apart.
- */
 export function sectionFor(event: PreparedEvent, now: number): EventGroupId {
 	if (!isPlaceable(event)) return 'undated'
 	if (isLive(event, now)) return 'live'
@@ -215,17 +194,10 @@ export function sectionFor(event: PreparedEvent, now: number): EventGroupId {
 	return 'later'
 }
 
-/**
- * Splits into the four time buckets the sidebar shows, preserving
- * chronological order inside each. Empty buckets are dropped so the list never
- * shows a heading with nothing under it.
- */
 export function groupEvents(
 	events: PreparedEvent[],
 	now: number,
 ): EventGroup[] {
-	// Everything except 'undated' - an event with no start time cannot be
-	// bucketed by time, and the list appends that section itself.
 	const buckets: Record<Exclude<EventGroupId, 'undated'>, PreparedEvent[]> = {
 		live: [],
 		soon: [],

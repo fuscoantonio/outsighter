@@ -8,17 +8,7 @@ import {
 	type EventGroupId,
 } from '../domain/time'
 import { COPY } from '../copy'
-import { FIXTURE_EVENTS } from '../fixtures/events'
-
-/*
-	One selection atom, read and written by both the map and the list. That is
-	the whole reason clicking a pin and clicking a row are the same interaction:
-	neither surface owns selection, both just reflect it.
-
-	The time window is stored as two offsets rather than two timestamps so it
-	stays anchored to a moving "now" - the window should drift forward on its own
-	while the user watches, which is what makes the thing feel live.
-*/
+import { fetchEvents } from '../api/events'
 
 export interface TimeWindow {
 	pastMs: number
@@ -44,8 +34,13 @@ export const WINDOW_PRESETS: { label: string; window: TimeWindow }[] = [
 	},
 ]
 
+export type LoadState = 'loading' | 'ready' | 'error'
+
 interface AppState {
 	events: PreparedEvent[]
+	eventsById: Map<string, PreparedEvent>
+	loadState: LoadState
+	loadError: string | null
 	now: number
 
 	window: TimeWindow
@@ -55,13 +50,9 @@ interface AppState {
 	selectedEventId: string | null
 	hoveredEventId: string | null
 	sidebarOpen: boolean
-	/**
-	 * Lives here rather than in the list so it survives the card: selecting an
-	 * event unmounts the list entirely, and having your folded sections spring
-	 * back open every time you look at something would be maddening.
-	 */
 	collapsedSections: EventGroupId[]
 
+	load: () => Promise<void>
 	setNow: (now: number) => void
 	setWindow: (window: TimeWindow) => void
 	toggleCategory: (category: CategoryId) => void
@@ -73,8 +64,11 @@ interface AppState {
 	toggleSection: (section: EventGroupId) => void
 }
 
-export const useAppStore = create<AppState>((set) => ({
-	events: FIXTURE_EVENTS.map(prepareEvent),
+export const useAppStore = create<AppState>((set, get) => ({
+	events: [],
+	eventsById: new Map(),
+	loadState: 'loading',
+	loadError: null,
 	now: Date.now(),
 
 	window: WINDOW_PRESETS[2].window,
@@ -84,8 +78,30 @@ export const useAppStore = create<AppState>((set) => ({
 	selectedEventId: null,
 	hoveredEventId: null,
 	sidebarOpen: true,
-	// Things that already finished are the one section nobody opens the app for.
 	collapsedSections: ['past'],
+
+	load: async () => {
+		const { now, window: timeWindow } = get()
+		set({ loadState: 'loading', loadError: null })
+		try {
+			const events = await fetchEvents({
+				from: now - timeWindow.pastMs,
+				to: now + timeWindow.futureMs,
+			})
+			const prepared = events.map(prepareEvent)
+			set({
+				events: prepared,
+				eventsById: new Map(prepared.map((event) => [event.id, event])),
+				loadState: 'ready',
+				loadError: null,
+			})
+		} catch (error) {
+			set({
+				loadState: 'error',
+				loadError: error instanceof Error ? error.message : String(error),
+			})
+		}
+	},
 
 	setNow: (now) => set({ now }),
 	setWindow: (window) => set({ window }),
@@ -99,22 +115,12 @@ export const useAppStore = create<AppState>((set) => ({
 
 	clearCategories: () => set({ activeCategories: [] }),
 	setQuery: (query) => set({ query }),
-	/*
-		Selecting also unfolds whatever section the event lives in.
 
-		This has to happen here rather than in an effect on the list, because
-		selecting an event swaps the list out for the detail card - the list is
-		unmounted at exactly the moment such an effect would need to run. Making it
-		part of the selection itself means the invariant holds no matter which
-		surface did the selecting.
-	*/
 	select: (eventId) =>
 		set((state) => {
 			if (!eventId) return { selectedEventId: null }
 
-			const event = state.events.find(
-				(candidate) => candidate.id === eventId,
-			)
+			const event = state.eventsById.get(eventId)
 			if (!event) return { selectedEventId: eventId }
 
 			const section = sectionFor(event, state.now)
@@ -136,10 +142,6 @@ export const useAppStore = create<AppState>((set) => ({
 		})),
 }))
 
-/**
- * Absolute bounds of the current window. Derived rather than stored so the
- * window follows `now` forward without anything having to rewrite it.
- */
 export function windowBounds(
 	now: number,
 	window: TimeWindow,

@@ -1,11 +1,9 @@
 -- +goose Up
 
-CREATE EXTENSION IF NOT EXISTS postgis;
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
-
 CREATE TABLE event (
     id                   uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     title                text NOT NULL,
+    subtitle             text,
     start_time           timestamptz,
     end_time             timestamptz,
     start_time_precision text,
@@ -17,7 +15,6 @@ CREATE TABLE event (
     organizer            text,
     mood                 text,
     is_family_friendly   boolean,
-    status               text NOT NULL DEFAULT 'confirmed',
     mention_count        integer NOT NULL DEFAULT 0,
     created_at           timestamptz NOT NULL DEFAULT now(),
     updated_at           timestamptz NOT NULL DEFAULT now()

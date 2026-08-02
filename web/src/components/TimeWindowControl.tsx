@@ -3,17 +3,6 @@ import { COPY } from '../copy'
 import { HOUR, MINUTE, clock } from '../domain/time'
 import { WINDOW_PRESETS, useAppStore } from '../state/store'
 
-/*
-	Two sliders meeting at a fixed NOW, the left one reversed. Reading outward
-	from the centre in both directions is the mental model people already have
-	for "a bit behind, a bit ahead", and it keeps NOW visually pinned rather than
-	sliding around as the window changes.
-
-	Dragging either handle only rewrites a MapLibre filter expression - no
-	refetch, no re-render of the map - which is what lets this be a continuous
-	control instead of a set of buttons.
-*/
-
 const STEPS = [
 	15 * MINUTE,
 	30 * MINUTE,
@@ -33,7 +22,6 @@ function stepLabel(ms: number): string {
 	return `${Math.round(ms / (24 * HOUR))}d`
 }
 
-/** Nearest step index, so an arbitrary preset still lands on a handle position. */
 function toIndex(ms: number): number {
 	let best = 0
 	let bestGap = Number.POSITIVE_INFINITY

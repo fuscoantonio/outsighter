@@ -9,31 +9,7 @@ import { EventCard } from './EventCard'
 import { EventList } from './EventList'
 import { TimeWindowControl } from './TimeWindowControl'
 
-/*
-	One panel, two shells. The desktop sidebar and the mobile sheet render the
-	same thing, so there is no second implementation of the list to keep in step -
-	the only difference between the two form factors is the box it sits in.
-
-	The panel owns a single scroll container, and what is pinned inside it is
-	split by role rather than by position:
-
-	- Search and the category chips are *controls*. Scrolling twenty events down,
-		deciding to narrow by category and having to scroll back up to reach the
-		chips is the failure this avoids, so they stick.
-	- The masthead is identity, read once on arrival. Pinning it would
-		permanently spend ninety pixels of a laptop-height column on something
-		nobody needs twice, so it scrolls away.
-
-	The sheet does not pin anything: at its half snap there is only about six
-	rows' worth of height to begin with, and a sticky toolbar would take most of
-	it.
-*/
-
 interface PanelProps {
-	/**
-	 * The sidebar has the time control docked over the map beside it; the sheet
-	 * has nowhere else to put it, so it carries its own.
-	 */
 	variant?: 'sidebar' | 'sheet'
 }
 
@@ -48,25 +24,13 @@ export function Panel({ variant = 'sidebar' }: PanelProps) {
 	const visibleEvents = useVisibleEvents()
 	const liveCount = visibleEvents.filter((event) => isLive(event, now)).length
 
-	const scrollRef = useRef<HTMLDivElement>(null)
+	const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(
+		null,
+	)
 	const mastheadRef = useRef<HTMLDivElement>(null)
 	const controlsRef = useRef<HTMLDivElement>(null)
 	const [listOffset, setListOffset] = useState(0)
 
-	/*
-		The virtualiser needs to know how far down the scrolled content the rows
-		begin, and that distance changes whenever either block reflows - chips
-		wrapping onto another line, the "clear" button appearing, the sheet's time
-		control showing up. A ResizeObserver is the only thing that catches all of
-		those without guessing at dependencies.
-
-		Measured as two separate elements rather than one wrapper on purpose: a
-		sticky element can only stick within its parent's box, so wrapping the
-		controls in a measuring div would make them scroll away the moment that
-		wrapper did - which is precisely the bug this layout exists to avoid.
-		Sticky keeps its place in normal flow, so these heights stay correct once
-		it is pinned.
-	*/
 	useLayoutEffect(() => {
 		const masthead = mastheadRef.current
 		const controls = controlsRef.current
@@ -90,9 +54,8 @@ export function Panel({ variant = 'sidebar' }: PanelProps) {
 
 	return (
 		<div
-			ref={scrollRef}
+			ref={setScrollElement}
 			className="h-full overflow-y-auto overscroll-contain"
-			// Momentum scrolling inside the sheet on iOS.
 			style={{ WebkitOverflowScrolling: 'touch' }}
 		>
 			<div ref={mastheadRef}>
@@ -142,7 +105,7 @@ export function Panel({ variant = 'sidebar' }: PanelProps) {
 				<CategoryFilter scrollable={isSheet} />
 			</div>
 
-			<EventList scrollRef={scrollRef} scrollMargin={listOffset} />
+			<EventList scrollElement={scrollElement} scrollMargin={listOffset} />
 		</div>
 	)
 }

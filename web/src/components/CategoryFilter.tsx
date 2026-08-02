@@ -7,21 +7,7 @@ import {
 import { useAppStore } from '../state/store'
 import { CategoryIcon } from './CategoryIcon'
 
-/*
-	No "all" checkbox: an empty selection means everything, which is both the
-	default and the thing people expect a cleared filter to do.
-
-	The chips carry the same glyph and the same colour the map draws its pins
-	with, which makes the legend and the filter one object - there is no separate
-	map key to keep in sync, and no way for the two to disagree about what a
-	symbol means.
-*/
 interface CategoryFilterProps {
-	/**
-	 * On a phone, twelve wrapped chips cost four rows of a sheet that only has
-	 * about six to give - the list ends up entirely below the fold. One
-	 * swipeable row costs a little discoverability and buys back the list.
-	 */
 	scrollable?: boolean
 }
 
@@ -54,15 +40,9 @@ export function CategoryFilter({ scrollable = false }: CategoryFilterProps) {
 							borderColor: active ? color : 'var(--color-rule)',
 							background: active ? `${color}1c` : 'transparent',
 							color: active ? color : 'var(--color-ink-soft)',
-							// Only the label and frame stay quiet when unselected - the
-							// glyph keeps its colour, so the row reads as a key rather than
-							// as twelve competing buttons.
 							opacity: filtering && !active ? 0.55 : 1,
 						}}
 					>
-						{/* Always the category's colour, selected or not: an unselected
-								chip is still the key to what that glyph means on the map, and
-								a row of grey symbols is not a legend. */}
 						<CategoryIcon
 							category={id}
 							size={11}

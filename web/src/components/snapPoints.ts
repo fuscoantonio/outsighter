@@ -1,11 +1,3 @@
-/**
- * Shared by the sheet that uses these heights and by the map, which needs the
- * same numbers to pad its camera so a selected pin never eases to a point
- * hidden underneath the sheet.
- *
- * Kept out of BottomSheet.tsx so that file exports only its component and fast
- * refresh keeps working.
- */
 export type SnapPoint = 'peek' | 'half' | 'full'
 
 export const SNAP_FRACTION: Record<SnapPoint, number> = {

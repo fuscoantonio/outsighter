@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type RefObject } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import type { PreparedEvent } from '../domain/event'
 import { COPY } from '../copy'
@@ -10,22 +10,6 @@ import {
 import { useAppStore } from '../state/store'
 import { useUndatedEvents, useVisibleEvents } from '../state/selectors'
 import { EventRow } from './EventRow'
-
-/*
-	Virtualised from the start. A city's worth of events inside a wide window is
-	hundreds of rows, and each row carries a live check and three formatted
-	timestamps - rendering all of them is the one thing on this screen that would
-	actually make React the bottleneck.
-
-	Collapsing a section simply omits its rows when the flat row list is built,
-	so the virtualiser needs no special handling: fewer rows, smaller total size,
-	same code path.
-
-	The scroll container belongs to the panel, not to this list, so that the
-	masthead scrolls away with the rows while search and filters stay pinned.
-	`scrollMargin` is what keeps virtualisation honest about that: it tells the
-	virtualiser how far down the scrolled content the rows actually begin.
-*/
 
 type ListRow =
 	| {
@@ -41,15 +25,17 @@ const HEADER_HEIGHT = 38
 const ROW_HEIGHT = 92
 
 interface EventListProps {
-	scrollRef: RefObject<HTMLDivElement | null>
+	scrollElement: HTMLDivElement | null
 	scrollMargin: number
 }
 
-export function EventList({ scrollRef, scrollMargin }: EventListProps) {
+export function EventList({ scrollElement, scrollMargin }: EventListProps) {
 	const now = useAppStore((state) => state.now)
 	const selectedEventId = useAppStore((state) => state.selectedEventId)
 	const select = useAppStore((state) => state.select)
 	const collapsedSections = useAppStore((state) => state.collapsedSections)
+	const loadState = useAppStore((state) => state.loadState)
+	const loadError = useAppStore((state) => state.loadError)
 	const toggleSection = useAppStore((state) => state.toggleSection)
 
 	const visibleEvents = useVisibleEvents()
@@ -91,7 +77,7 @@ export function EventList({ scrollRef, scrollMargin }: EventListProps) {
 
 	const virtualizer = useVirtualizer({
 		count: rows.length,
-		getScrollElement: () => scrollRef.current,
+		getScrollElement: () => scrollElement,
 		estimateSize: (index) =>
 			rows[index].kind === 'header' ? HEADER_HEIGHT : ROW_HEIGHT,
 		getItemKey: (index) => rows[index].id,
@@ -108,14 +94,19 @@ export function EventList({ scrollRef, scrollMargin }: EventListProps) {
 	}, [selectedEventId, rows, virtualizer])
 
 	if (rows.length === 0) {
+		const [title, body] =
+			loadState === 'loading'
+				? [COPY.list.loadingTitle, COPY.list.loadingBody]
+				: loadState === 'error'
+					? [COPY.list.errorTitle, loadError ?? COPY.list.errorBody]
+					: [COPY.list.emptyTitle, COPY.list.emptyBody]
+
 		return (
 			<div className="flex flex-col items-center justify-center gap-2 px-8 py-20 text-center">
 				<p className="font-display text-[22px] leading-tight text-ink">
-					{COPY.list.emptyTitle}
+					{title}
 				</p>
-				<p className="max-w-[24ch] text-[13px] text-ink-faint">
-					{COPY.list.emptyBody}
-				</p>
+				<p className="max-w-[28ch] text-[13px] text-ink-faint">{body}</p>
 			</div>
 		)
 	}
@@ -133,8 +124,6 @@ export function EventList({ scrollRef, scrollMargin }: EventListProps) {
 						ref={virtualizer.measureElement}
 						data-index={item.index}
 						className="absolute top-0 left-0 w-full"
-						// Offsets are absolute within the whole scrolled document, so the
-						// margin has to come back off to place rows inside this box.
 						style={{ transform: `translateY(${item.start - scrollMargin}px)` }}
 					>
 						{row.kind === 'header' ? (

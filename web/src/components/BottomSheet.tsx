@@ -6,15 +6,6 @@ import {
 	type SnapPoint,
 } from './snapPoints'
 
-/*
-	Three snap points, dragged by the handle only.
-
-	Dragging from anywhere inside the sheet would fight the list's own scrolling,
-	which is the usual way this pattern goes wrong on a phone: you try to scroll
-	the list and the sheet collapses instead. Restricting the gesture to the
-	handle costs one affordance and removes the whole class of conflict.
-*/
-
 interface BottomSheetProps {
 	snap: SnapPoint
 	onSnapChange: (snap: SnapPoint) => void
@@ -60,7 +51,6 @@ export function BottomSheet({ snap, onSnapChange, children }: BottomSheetProps) 
 
 	const onPointerUp = () => {
 		if (dragOffset === null) return
-		// Snap to whichever point the sheet was released nearest to.
 		let nearest: SnapPoint = 'peek'
 		let bestGap = Number.POSITIVE_INFINITY
 		for (const point of ORDER) {

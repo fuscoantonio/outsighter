@@ -35,7 +35,7 @@ func LoadConfig() (Config, error) {
 
 	workers := env.DefaultInt("EVENT_WORKERS", defaultWorkers)
 
-	geocoderUserAgent := env.Require("GEOCODER_USER_AGENT")
+	geocoderUserAgent := env.Default("GEOCODER_USER_AGENT", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36")
 	geocoderBaseURL := env.Default("GEOCODER_BASE_URL", geocode.PublicNominatimURL)
 	geocoderRequestsPerSecond := env.DefaultInt("GEOCODER_REQUESTS_PER_SECOND", defaultGeocoderRequestsPerSecond)
 

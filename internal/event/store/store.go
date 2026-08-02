@@ -146,21 +146,23 @@ func (s *Store) resolveEvent(ctx context.Context, tx pgx.Tx, mentionID string, i
 	_, err = tx.Exec(ctx, `
 		WITH created AS (
 			INSERT INTO event (
-				title, start_time, end_time, start_time_precision, duration_type,
+				title, subtitle, start_time, end_time, start_time_precision, duration_type,
 				location_text, geom, categories, tags, organizer, mood,
 				is_family_friendly, mention_count
 			)
-			VALUES ($1, $2, $3, $4, $5, $6,
-			        ST_SetSRID(ST_MakePoint($7, $8), 4326)::geography,
-			        $9, $10, $11, $12, $13, 1)
+			VALUES ($1, $2, $3, $4, $5, $6, $7,
+			        ST_SetSRID(ST_MakePoint($8, $9), 4326)::geography,
+			        $10, $11, $12, $13, $14, 1)
 			RETURNING id
 		)
 		UPDATE event_mention
 		SET event_id = (SELECT id FROM created)
-		WHERE id = $14`,
-		title, startTime, endTime, nullable(inferred.StartTimePrecision), nullable(inferred.DurationType),
-		nullable(inferred.Location), longitude, latitude, categories, tags, nullable(inferred.Organizer),
-		nullable(inferred.Mood), inferred.IsFamilyFriendly, mentionID,
+		WHERE id = $15`,
+		title, nullable(inferred.Subtitle), startTime, endTime,
+		nullable(inferred.StartTimePrecision), nullable(inferred.DurationType),
+		nullable(inferred.Location), longitude, latitude, categories, tags,
+		nullable(inferred.Organizer), nullable(inferred.Mood), inferred.IsFamilyFriendly,
+		mentionID,
 	)
 	if err != nil {
 		return fmt.Errorf("creating event %q: %w", title, err)

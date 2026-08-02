@@ -1,14 +1,3 @@
-/*
-	Layer order is declared up front, and MapLibre's stylesheet is pulled into
-	one of them deliberately.
-
-	Unlayered CSS wins over *any* cascade layer, so MapLibre's plain stylesheet
-	silently outranks every Tailwind utility. Concretely: `.maplibregl-map`
-	sets `position: relative`, which beat `absolute inset-0` on the map
-	container, collapsed it to zero height, and left the map rendering into a
-	default 300px canvas with nothing in the console to say so. Importing it into
-	`components` puts utilities back on top, where they belong.
-*/
 @layer theme, base, components, utilities;
 
 @import 'tailwindcss';
@@ -18,12 +7,6 @@
 @import '@fontsource/instrument-serif/400-italic.css';
 @import '@fontsource-variable/geist';
 
-/*
-	The palette is deliberately narrow: one warm ground, one warm ink, and a set
-	of category hues locked to the same saturation/lightness band so no category
-	optically outranks another. Saturation is spent in exactly one place - the
-	live signal - which is what makes "live" read as live instead of as decoration.
-*/
 @theme {
 	--color-paper: #f4f1ea;
 	--color-paper-raised: #fbf9f5;
@@ -36,7 +19,6 @@
 	--color-ink-soft: #6b645c;
 	--color-ink-faint: #9c948a;
 
-	/* The one saturated colour in the system. Nothing else may use it. */
 	--color-live: #e2593a;
 	--color-live-wash: #e2593a1f;
 
@@ -79,15 +61,9 @@
 		line-height: 1.5;
 		-webkit-font-smoothing: antialiased;
 		-moz-osx-font-smoothing: grayscale;
-		/* The map owns all gestures; the page itself must never rubber-band. */
 		overscroll-behavior: none;
 	}
 
-	/*
-		Instrument Serif only ships a 400 weight. Letting the browser synthesise a
-		bold from it produces a smeared outline, which is exactly the "cheap" look
-		the whole design is trying to avoid.
-	*/
 	.font-display {
 		font-synthesis-weight: none;
 	}
@@ -118,10 +94,6 @@
 }
 
 @layer utilities {
-	/*
-		A slow, shallow breath. Fast or high-contrast pulsing on a map reads as an
-		error state; this should read as a heartbeat you notice only once.
-	*/
 	@keyframes live-breath {
 		0%,
 		100% {
@@ -161,11 +133,6 @@
 	}
 }
 
-/*
-	The time scrubber. Two native range inputs so keyboard and screen-reader
-	support come for free; the left one runs right-to-left so both handles move
-	outward from NOW.
-*/
 .scrubber {
 	-webkit-appearance: none;
 	appearance: none;
@@ -225,7 +192,6 @@
 	outline-offset: 2px;
 }
 
-/* MapLibre ships opinionated chrome; only the attribution is kept, restyled. */
 .maplibregl-ctrl-attrib {
 	font-family: var(--font-sans);
 	font-size: 10px;
@@ -239,7 +205,19 @@
 	outline: none;
 }
 
-/* Hover tooltip: a name and nothing else. All detail lives in the card. */
+.event-preview .maplibregl-popup-content {
+	padding: 0;
+	background: transparent;
+	box-shadow: none;
+	border-radius: 0;
+}
+.event-preview .maplibregl-popup-tip {
+	display: none;
+}
+.event-preview {
+	pointer-events: none;
+}
+
 .event-tip .maplibregl-popup-content {
 	padding: 4px 9px;
 	border-radius: 6px;

@@ -19,7 +19,6 @@ interface EventCardProps {
 
 export function EventCard({ event, now, onClose }: EventCardProps) {
 	const live = isLive(event, now)
-	const cancelled = event.status === 'cancelled'
 	const accent = categoryColor(event.primaryCategory)
 
 	return (
@@ -42,7 +41,7 @@ export function EventCard({ event, now, onClose }: EventCardProps) {
 					{COPY.card.back}
 				</button>
 
-				{live && !cancelled && (
+				{live && (
 					<span className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.09em] text-live uppercase">
 						<span className="relative flex h-1.5 w-1.5">
 							<span className="animate-live-breath absolute inset-0 rounded-full bg-live" />
@@ -70,23 +69,10 @@ export function EventCard({ event, now, onClose }: EventCardProps) {
 					))}
 				</div>
 
-				<h2
-					className={`text-[19px] leading-[1.25] font-semibold text-ink ${
-						cancelled ? 'text-ink-faint line-through' : ''
-					}`}
-				>
+				<h2 className="text-[19px] leading-[1.25] font-semibold text-ink">
 					{event.title}
 				</h2>
 
-				{cancelled && (
-					<p className="mt-1.5 text-[11.5px] font-semibold tracking-[0.08em] text-live uppercase">
-						{COPY.card.cancelled}
-					</p>
-				)}
-
-				{/* The second line gets room to breathe, in the display face, clearly
-						distinct from the title. If the analyzer produced nothing, nothing
-						is shown - no placeholder, no empty space. */}
 				{event.subtitle && (
 					<p className="mt-2.5 font-display text-[20px] leading-[1.3] text-ink-soft italic">
 						{event.subtitle}

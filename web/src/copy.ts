@@ -1,25 +1,9 @@
 import type { CategoryId, Mood } from './domain/event'
 import type { EventGroupId } from './domain/time'
 
-/*
-	Every user-visible string in the app.
-
-	Components never hold literal text. Swapping language, or swapping register
-	within a language, means editing this file and nothing else - the layout,
-	the map, the grouping rules and the filters have no opinion about how any of
-	it reads.
-
-	Phrases that interpolate are functions rather than templates with
-	placeholders, because word order is not stable across languages: a
-	translation is free to put the number last, drop it, or restructure the
-	sentence entirely.
-*/
-
 export const COPY = {
 	app: {
-		/** Also the document title. */
 		name: "What's happening",
-		/** The area being watched. Comes from the backend scope once it exists. */
 		scope: 'Trieste',
 		tagline: 'Everything the town admitted to, in public, on the record.',
 		liveCount: (count: number) => `${count} under way`,
@@ -50,11 +34,6 @@ export const COPY = {
 
 	categoryFallback: 'Unfiled',
 
-	/*
-		Shown as a small caption on the detail card. `mood` is a closed set of
-		values from the analyzer; how each one is phrased is purely presentation,
-		which is why the mapping lives here and not next to the type.
-	*/
 	moods: {
 		casual: 'nothing fancy',
 		party: 'a party, allegedly',
@@ -74,6 +53,10 @@ export const COPY = {
 	} satisfies Record<EventGroupId, string>,
 
 	list: {
+		loadingTitle: 'Asking around…',
+		loadingBody: 'Checking what the town has admitted to so far.',
+		errorTitle: 'That did not work.',
+		errorBody: 'The server did not answer. It may be having a moment.',
 		emptyTitle: 'Nothing. Absolutely nothing.',
 		emptyBody:
 			'Either the town is asleep or your filters are too strict. Historically it is the filters.',
@@ -81,14 +64,12 @@ export const COPY = {
 
 	row: {
 		live: 'live',
-		cancelled: 'cancelled',
 		notOnMap: 'not on the map — no address given',
 	},
 
 	card: {
 		back: 'Back to the list',
 		liveBadge: 'happening now',
-		cancelled: 'cancelled',
 		when: 'When',
 		where: 'Where',
 		who: 'Who',
@@ -123,11 +104,6 @@ export const COPY = {
 		resizeSheet: 'Resize the list',
 	},
 
-	/*
-		Time phrasing. These are the only strings that have to agree with the
-		formatting logic in domain/time.ts, so they are grouped and the units are
-		kept separate from the sentences that use them.
-	*/
 	time: {
 		noDate: 'no date given',
 		sometimeToday: 'sometime today',
@@ -147,8 +123,4 @@ export const COPY = {
 	},
 } as const
 
-/**
- * The locale used for dates and times. Separate from the strings above because
- * it drives `Intl`, not template text.
- */
 export const LOCALE = 'en-GB'

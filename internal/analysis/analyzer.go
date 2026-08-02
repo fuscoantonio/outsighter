@@ -13,6 +13,7 @@ const (
 
 type InferredEvent struct {
 	Title              string   `json:"title"`
+	Subtitle           string   `json:"subtitle"`
 	StartTime          string   `json:"start_time"`
 	EndTime            string   `json:"end_time"`
 	StartTimePrecision string   `json:"start_time_precision"`
@@ -63,7 +64,10 @@ func DefaultAnalyzerOptions() AnalyzerOptions {
 				2. If no confirmed events are found in the text, you MUST return an empty array for the "events" key.
 				3. Calculate relative dates (like "tonight" or "tomorrow") strictly based on the reference date provided in the prompt.
 				4. THREAD RESOLUTION: If the text is a conversation (e.g., a forum thread with multiple users or chat messages), you must trace the conversation to extract the FINAL CONSENSUS on time, location, and participants. Do not extract rejected or pending proposals.
-				5. MULTI-EVENT THREADS: A text may contain multiple events. Extract EACH distinct, confirmed event as a separate object in the array.`,
+				5. MULTI-EVENT THREADS: A text may contain multiple events. Extract EACH distinct, confirmed event as a separate object in the array.
+
+				VOICE (applies only to the "subtitle" field - every other field stays strictly factual):
+				Write it deadpan, as a local who has seen this before. Flat, specific, understated. State the odd detail plainly and let it be funny on its own; never announce a joke, never use exclamation marks, emoji, or hype. If nothing about the event is worth remarking on, return an empty string - a flat line is better than a forced one.`,
 		Schema: InferredEventField{
 			Type:        "array",
 			Description: "A list of confirmed events. Return [] if none are found.",
@@ -72,7 +76,11 @@ func DefaultAnalyzerOptions() AnalyzerOptions {
 				Properties: map[string]InferredEventField{
 					"title": {
 						Type:        "string",
-						Description: "A short, clear title for the event.",
+						Description: "A short, clear title for the event. Purely factual: this is what gets searched and sorted, so no jokes, editorialising or flourishes belong here.",
+					},
+					"subtitle": {
+						Type: "string",
+						Description: "One short line, at most twenty words, that adds something the title does not already say - the detail a local would actually want to know. Never restate the title, the time or the place, all of which are shown separately. Return an empty string rather than padding when the text gives you nothing worth adding. Follow the register set out in the instructions above.",
 					},
 					"start_time": {
 						Type:        "string",

@@ -16,7 +16,7 @@ func testStore(t *testing.T) *Store {
 
 	dsn := os.Getenv("EVENTS_DSN")
 	if dsn == "" {
-		dsn = "postgres://postgres:postgres@localhost:5432/events?sslmode=disable"
+		dsn = "postgres://events:events@localhost:5432/events?sslmode=disable"
 	}
 
 	ctx := context.Background()
