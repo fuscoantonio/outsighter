@@ -1,18 +1,17 @@
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import type { CategoryId } from '../domain/event'
-import { CATEGORY_ICON, CATEGORY_ORDER } from '../domain/categories'
+import { CATEGORY_GLYPH, CATEGORY_ORDER } from '../domain/categories'
 
 const PAPER = '#fbf9f5'
 
 const ICON_PIXELS = 44
-const VIEWBOX = 24
 
 export const ICON_IMAGE_PREFIX = 'category-'
 
 export const iconImageId = (category: CategoryId) =>
 	`${ICON_IMAGE_PREFIX}${category}`
 
-function rasterise(path: string): ImageData | null {
+function rasterise(path: string, viewBox: string): ImageData | null {
 	const canvas = document.createElement('canvas')
 	canvas.width = ICON_PIXELS
 	canvas.height = ICON_PIXELS
@@ -20,7 +19,8 @@ function rasterise(path: string): ImageData | null {
 	const context = canvas.getContext('2d')
 	if (!context) return null
 
-	const scale = ICON_PIXELS / VIEWBOX
+	const extent = Number(viewBox.split(/\s+/)[2]) || 24
+	const scale = ICON_PIXELS / extent
 	context.scale(scale, scale)
 	context.fillStyle = PAPER
 	context.fill(new Path2D(path), 'evenodd')
@@ -33,7 +33,8 @@ export function addCategoryIcons(map: MapLibreMap): void {
 		const id = iconImageId(category)
 		if (map.hasImage(id)) continue
 
-		const image = rasterise(CATEGORY_ICON[category])
+		const glyph = CATEGORY_GLYPH[category]
+		const image = rasterise(glyph.path, glyph.viewBox)
 		if (!image) continue
 
 		map.addImage(id, image, { pixelRatio: 2 })

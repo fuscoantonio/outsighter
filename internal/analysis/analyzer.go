@@ -65,6 +65,7 @@ func DefaultAnalyzerOptions() AnalyzerOptions {
 				3. Calculate relative dates (like "tonight" or "tomorrow") strictly based on the reference date provided in the prompt.
 				4. THREAD RESOLUTION: If the text is a conversation (e.g., a forum thread with multiple users or chat messages), you must trace the conversation to extract the FINAL CONSENSUS on time, location, and participants. Do not extract rejected or pending proposals.
 				5. MULTI-EVENT THREADS: A text may contain multiple events. Extract EACH distinct, confirmed event as a separate object in the array.
+				6. NOT EVENTS: job competitions and recruitment notices (concorsi, bandi di concorso, selezioni pubbliche), public tenders (bandi di gara), calls for applications, grant windows, and purely procedural administrative announcements are NOT events - return nothing for them. A date on one of these is a deadline for paperwork, not a time when something happens somewhere. This holds even when the text names an office or a portal.
 
 				VOICE (applies only to the "subtitle" field - every other field stays strictly factual):
 				Write it deadpan, as a local who has seen this before. Flat, specific, understated. State the odd detail plainly and let it be funny on its own; never announce a joke, never use exclamation marks, emoji, or hype. If nothing about the event is worth remarking on, return an empty string - a flat line is better than a forced one.`,

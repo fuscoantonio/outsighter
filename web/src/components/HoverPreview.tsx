@@ -47,7 +47,7 @@ export function HoverPreview({ event, now }: HoverPreviewProps) {
 				</p>
 
 				{event.subtitle && (
-					<p className="mt-1 font-display text-[14.5px] leading-[1.3] text-ink-soft italic">
+					<p className="mt-1 text-[12px] leading-[1.4] text-ink-soft">
 						{event.subtitle}
 					</p>
 				)}

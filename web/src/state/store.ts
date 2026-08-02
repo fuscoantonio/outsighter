@@ -8,7 +8,7 @@ import {
 	type EventGroupId,
 } from '../domain/time'
 import { COPY } from '../copy'
-import { fetchEvents } from '../api/events'
+import { FETCH_MARGIN_MS, fetchEvents } from '../api/events'
 
 export interface TimeWindow {
 	pastMs: number
@@ -52,7 +52,10 @@ interface AppState {
 	sidebarOpen: boolean
 	collapsedSections: EventGroupId[]
 
+	loadedFrom: number
+	loadedTo: number
 	load: () => Promise<void>
+	ensureCovered: () => Promise<void>
 	setNow: (now: number) => void
 	setWindow: (window: TimeWindow) => void
 	toggleCategory: (category: CategoryId) => void
@@ -69,6 +72,8 @@ export const useAppStore = create<AppState>((set, get) => ({
 	eventsById: new Map(),
 	loadState: 'loading',
 	loadError: null,
+	loadedFrom: 0,
+	loadedTo: 0,
 	now: Date.now(),
 
 	window: WINDOW_PRESETS[2].window,
@@ -92,6 +97,8 @@ export const useAppStore = create<AppState>((set, get) => ({
 			set({
 				events: prepared,
 				eventsById: new Map(prepared.map((event) => [event.id, event])),
+				loadedFrom: now - timeWindow.pastMs - FETCH_MARGIN_MS,
+				loadedTo: now + timeWindow.futureMs + FETCH_MARGIN_MS,
 				loadState: 'ready',
 				loadError: null,
 			})
@@ -103,8 +110,24 @@ export const useAppStore = create<AppState>((set, get) => ({
 		}
 	},
 
-	setNow: (now) => set({ now }),
-	setWindow: (window) => set({ window }),
+	setNow: (now) => {
+		set({ now })
+		void get().ensureCovered()
+	},
+
+	setWindow: (window) => {
+		set({ window })
+		void get().ensureCovered()
+	},
+
+	ensureCovered: async () => {
+		const { now, window: timeWindow, loadedFrom, loadedTo, loadState } = get()
+		if (loadState === 'loading') return
+		const from = now - timeWindow.pastMs
+		const to = now + timeWindow.futureMs
+		if (from >= loadedFrom && to <= loadedTo) return
+		await get().load()
+	},
 
 	toggleCategory: (category) =>
 		set((state) => ({

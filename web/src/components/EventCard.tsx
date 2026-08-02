@@ -74,7 +74,7 @@ export function EventCard({ event, now, onClose }: EventCardProps) {
 				</h2>
 
 				{event.subtitle && (
-					<p className="mt-2.5 font-display text-[20px] leading-[1.3] text-ink-soft italic">
+					<p className="mt-2.5 text-[14px] leading-[1.45] text-ink-soft">
 						{event.subtitle}
 					</p>
 				)}

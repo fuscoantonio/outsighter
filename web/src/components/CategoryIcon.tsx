@@ -1,4 +1,4 @@
-import { CATEGORY_ICON } from '../domain/categories'
+import { CATEGORY_GLYPH } from '../domain/categories'
 import type { CategoryId } from '../domain/event'
 
 interface CategoryIconProps {
@@ -14,18 +14,18 @@ export function CategoryIcon({
 	className,
 	color,
 }: CategoryIconProps) {
+	const glyph = CATEGORY_GLYPH[category]
 	return (
 		<svg
 			width={size}
 			height={size}
-			viewBox="0 0 24 24"
+			viewBox={glyph.viewBox}
 			fill="currentColor"
-			fillRule="evenodd"
 			aria-hidden
 			className={className}
 			style={color ? { color } : undefined}
 		>
-			<path d={CATEGORY_ICON[category]} />
+			<path d={glyph.path} />
 		</svg>
 	)
 }

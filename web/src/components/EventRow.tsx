@@ -61,7 +61,7 @@ export const EventRow = memo(function EventRow({
 				</span>
 
 				{event.subtitle && (
-					<span className="mt-0.5 block font-display text-[15px] leading-[1.32] text-ink-soft italic">
+					<span className="mt-0.5 block text-[12.5px] leading-[1.4] text-ink-soft">
 						{event.subtitle}
 					</span>
 				)}
