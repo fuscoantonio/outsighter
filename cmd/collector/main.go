@@ -11,15 +11,12 @@ import (
 
 	"vita/internal/bus"
 	"vita/internal/collector"
+	collectorConfig "vita/internal/collector/config"
 	"vita/internal/collector/fvgcomune"
-	collectorstore "vita/internal/collector/store"
+	collectorStore "vita/internal/collector/store"
 
 	"github.com/goccy/go-yaml"
 )
-
-const sourcesPath = "config/sources.yml"
-
-const defaultBackfillDays = 30
 
 type sourceConfig struct {
 	Name         string            `yaml:"name"`
@@ -38,17 +35,17 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	cfg, err := collector.LoadConfig()
+	cfg, err := collectorConfig.LoadConfig()
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	sources, err := loadSources(sourcesPath)
+	sources, err := loadSources(cfg)
 	if err != nil {
 		log.Fatal(err)
 	}
 	if len(sources) == 0 {
-		log.Fatalf("no sources configured in %s", sourcesPath)
+		log.Fatalf("no sources configured")
 	}
 
 	intervals, err := parseIntervals(sources)
@@ -56,7 +53,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	store, err := collectorstore.New(ctx, cfg.CollectionDSN)
+	store, err := collectorStore.New(ctx, cfg.CollectionDSN)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -107,7 +104,7 @@ func runIfDue(
 	ctx context.Context,
 	source sourceConfig,
 	registry map[string]collector.Collector,
-	store *collectorstore.Store,
+	store *collectorStore.Store,
 	broker *bus.Bus,
 	lastRuns map[string]time.Time,
 	intervals map[string]time.Duration,
@@ -214,20 +211,15 @@ func parseIntervals(sources []sourceConfig) (map[string]time.Duration, error) {
 	return intervals, nil
 }
 
-func loadSources(path string) ([]sourceConfig, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("reading sources: %w", err)
-	}
-
+func loadSources(cfg collectorConfig.Config) ([]sourceConfig, error) {
 	var file sourcesFile
-	if err := yaml.Unmarshal(data, &file); err != nil {
+	if err := yaml.Unmarshal(cfg.Sources, &file); err != nil {
 		return nil, fmt.Errorf("parsing sources: %w", err)
 	}
 
 	for i := range file.Sources {
 		if file.Sources[i].BackfillDays <= 0 {
-			file.Sources[i].BackfillDays = defaultBackfillDays
+			file.Sources[i].BackfillDays = cfg.DefaultBackfillDays
 		}
 	}
 

@@ -36,8 +36,6 @@ services:
       - env/common.env
       - env/collector.env
       - env/secrets.env
-    volumes:
-      - ../config:/app/config:ro
     depends_on:
       migrate-collection:
         condition: service_completed_successfully

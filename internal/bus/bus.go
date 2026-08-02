@@ -52,7 +52,7 @@ func Connect(ctx context.Context, url string) (*Bus, error) {
 
 func (b *Bus) Close() {
 	if b.conn != nil {
-		b.conn.Drain()
+		_ = b.conn.Drain()
 	}
 }
 
