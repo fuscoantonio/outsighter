@@ -10,7 +10,7 @@ down:
 dev: migrate
 	@go build -o bin/ui ./cmd/ui
 	@trap 'kill 0' EXIT; \
-		EVENTS_DATABASE_SSLMODE=disable SERVER_PORT=8080 ./bin/ui & \
+		EVENTS_DATABASE_SSLMODE=disable ./bin/ui & \
 		cd web && npm run dev
 
 DB ?= all

@@ -81,8 +81,6 @@ services:
     env_file:
       - env/ui.env
       - env/secrets.env
-    ports:
-      - "8080:8080"
     depends_on:
       migrate-events:
         condition: service_completed_successfully
@@ -156,6 +154,13 @@ services:
     depends_on:
       loki:
         condition: service_healthy
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel run
+    environment:
+      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN}
+    restart: unless-stopped
 
 volumes:
   postgres-data:

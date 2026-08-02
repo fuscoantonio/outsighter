@@ -22,7 +22,7 @@ func LoadConfig() (Config, error) {
 	databaseSSLMode := env.Default("EVENTS_DATABASE_SSLMODE", config.DefaultPostgresSSLMode)
 	databaseName := env.Default("EVENTS_DATABASE_NAME", migrations.Database)
 
-	port := env.Default("SERVER_PORT", defaultPort)
+	port := env.Default("UI_SERVER_PORT", defaultPort)
 
 	if err := env.Err(); err != nil {
 		return Config{}, err
