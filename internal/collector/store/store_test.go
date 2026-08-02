@@ -19,7 +19,7 @@ func testStore(t *testing.T) *Store {
 
 	dsn := os.Getenv("COLLECTION_DSN")
 	if dsn == "" {
-		dsn = "postgres://postgres:postgres@localhost:5432/collection?sslmode=disable"
+		dsn = "postgres://collection:collection@localhost:5432/collection?sslmode=disable"
 	}
 
 	ctx := context.Background()

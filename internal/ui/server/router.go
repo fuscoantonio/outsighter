@@ -1,17 +1,88 @@
 package server
 
 import (
+	"context"
+	"errors"
+	"io/fs"
 	"log"
-	"os"
+	"net/http"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"vita/internal/event/store"
+	"vita/internal/ui/assets"
+	uiConfig "vita/internal/ui/config"
+	"vita/internal/ui/handler"
 
 	"github.com/gin-gonic/gin"
 )
 
-func Initialize() {
-	router := gin.Default()
+const shutdownGrace = 10 * time.Second
 
-	port := ":" + os.Getenv("SERVER_PORT")
-	if err := router.Run(port); err != nil {
-		log.Fatalf("Server failed: %v", err)
+func Initialize() {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	cfg, err := uiConfig.LoadConfig()
+	if err != nil {
+		log.Fatal(err)
 	}
+
+	eventStore, err := store.New(ctx, cfg.EventsDSN)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer eventStore.Close()
+
+	app, err := assets.Dist()
+	if err != nil {
+		log.Fatalf("reading embedded app: %v", err)
+	}
+	if !assets.Built() {
+		log.Print("no frontend embedded; serving the API only")
+	}
+
+	server := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           newRouter(eventStore, app, assets.Built()),
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+
+	go func() {
+		log.Printf("ui listening on %s", server.Addr)
+		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("server failed: %v", err)
+		}
+	}()
+
+	<-ctx.Done()
+	log.Print("shutting down")
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownGrace)
+	defer cancel()
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		log.Printf("shutdown: %v", err)
+	}
+}
+
+func newRouter(eventStore *store.Store, app fs.FS, built bool) *gin.Engine {
+	router := gin.New()
+	router.Use(gin.Recovery())
+
+	events := handler.NewEvents(eventStore)
+
+	api := router.Group("/api")
+	{
+		api.GET("/events", events.List)
+		api.GET("/events/:id", events.Get)
+	}
+
+	router.GET("/healthz", func(context *gin.Context) {
+		context.String(http.StatusOK, "ok")
+	})
+
+	router.NoRoute(handler.Static(app, built))
+
+	return router
 }

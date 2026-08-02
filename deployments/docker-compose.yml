@@ -33,7 +33,6 @@ services:
     labels:
       logs: service
     env_file:
-      - env/common.env
       - env/collector.env
       - env/secrets.env
     depends_on:
@@ -50,7 +49,6 @@ services:
     labels:
       logs: service
     env_file:
-      - env/common.env
       - env/analysis.env
       - env/secrets.env
     depends_on:
@@ -65,7 +63,6 @@ services:
     labels:
       logs: service
     env_file:
-      - env/common.env
       - env/event.env
       - env/secrets.env
     depends_on:
@@ -73,6 +70,20 @@ services:
         condition: service_completed_successfully
       nats:
         condition: service_healthy
+
+  ui:
+    image: ghcr.io/fuscoantonio/ui:${IMAGE_TAG:-latest}
+    container_name: ui
+    profiles: [app]
+    restart: unless-stopped
+    labels:
+      logs: service
+    env_file:
+      - env/ui.env
+      - env/secrets.env
+    depends_on:
+      migrate-events:
+        condition: service_completed_successfully
 
   postgres:
     image: postgis/postgis:17-3.5
@@ -143,6 +154,13 @@ services:
     depends_on:
       loki:
         condition: service_healthy
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel run
+    environment:
+      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN}
+    restart: unless-stopped
 
 volumes:
   postgres-data:

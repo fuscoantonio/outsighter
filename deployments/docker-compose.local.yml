@@ -38,3 +38,10 @@ services:
     build:
       context: ..
       dockerfile: deployments/images/event.Dockerfile
+
+  ui:
+    build:
+      context: ..
+      dockerfile: deployments/images/ui.Dockerfile
+    ports:
+      - "8080:8080"
