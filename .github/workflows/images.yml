@@ -7,7 +7,20 @@ on:
   workflow_dispatch:
 
 jobs:
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: vuln (govulncheck)
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+      - name: SAST (gosec)
+        run: go run github.com/securego/gosec/v2/cmd/gosec@latest ./...
+
   test:
+    needs: security
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
