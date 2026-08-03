@@ -9,11 +9,11 @@ import (
 	"syscall"
 	"time"
 
-	"vita/internal/bus"
-	"vita/internal/collector"
-	collectorConfig "vita/internal/collector/config"
-	"vita/internal/collector/fvgcomune"
-	collectorStore "vita/internal/collector/store"
+	"outsighter/internal/bus"
+	"outsighter/internal/collector"
+	collectorConfig "outsighter/internal/collector/config"
+	"outsighter/internal/collector/fvgcomune"
+	collectorStore "outsighter/internal/collector/store"
 
 	"github.com/goccy/go-yaml"
 )

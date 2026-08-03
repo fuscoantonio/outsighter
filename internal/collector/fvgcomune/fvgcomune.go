@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"vita/internal/collector"
+	"outsighter/internal/collector"
 )
 
 func ParsePageTypes(raw string) map[string]bool {

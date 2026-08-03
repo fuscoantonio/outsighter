@@ -4,8 +4,8 @@ import (
 	_ "embed"
 	"time"
 
-	"vita/internal/collector/migrations"
-	"vita/internal/config"
+	"outsighter/internal/collector/migrations"
+	"outsighter/internal/config"
 )
 
 const defaultCheckInterval = time.Minute

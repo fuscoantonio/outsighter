@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"vita/internal/markup"
+	"outsighter/internal/markup"
 )
 
 const fieldSep = "\x1f"

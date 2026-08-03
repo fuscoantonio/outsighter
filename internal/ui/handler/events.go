@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"vita/internal/event/store"
+	"outsighter/internal/event/store"
 
 	"github.com/gin-gonic/gin"
 )

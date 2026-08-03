@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"vita/internal/analysis"
-	"vita/internal/cache"
-	"vita/internal/collector"
-	"vita/internal/event/store"
-	"vita/internal/geocode"
+	"outsighter/internal/analysis"
+	"outsighter/internal/cache"
+	"outsighter/internal/collector"
+	"outsighter/internal/event/store"
+	"outsighter/internal/geocode"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )

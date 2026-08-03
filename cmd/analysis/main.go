@@ -9,9 +9,9 @@ import (
 	"syscall"
 	"time"
 
-	"vita/internal/analysis"
-	"vita/internal/bus"
-	"vita/internal/collector"
+	"outsighter/internal/analysis"
+	"outsighter/internal/bus"
+	"outsighter/internal/collector"
 )
 
 const durableName = "analysis"

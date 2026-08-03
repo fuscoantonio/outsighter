@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"vita/internal/collector"
+	"outsighter/internal/collector"
 )
 
 // The upsert carries the dedup logic the whole pipeline rests on, and it is

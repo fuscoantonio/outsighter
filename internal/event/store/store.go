@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"time"
 
-	"vita/internal/analysis"
-	"vita/internal/collector"
-	"vita/internal/geocode"
+	"outsighter/internal/analysis"
+	"outsighter/internal/collector"
+	"outsighter/internal/geocode"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"

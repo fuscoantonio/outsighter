@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"vita/internal/collector"
+	"outsighter/internal/collector"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )

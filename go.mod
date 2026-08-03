@@ -1,4 +1,4 @@
-module vita
+module outsighter
 
 go 1.26.5
 

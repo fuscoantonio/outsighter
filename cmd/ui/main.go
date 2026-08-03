@@ -3,7 +3,7 @@ package main
 import (
 	"log"
 
-	"vita/internal/ui/server"
+	"outsighter/internal/ui/server"
 )
 
 func main() {

@@ -10,10 +10,10 @@ import (
 	"syscall"
 	"time"
 
-	"vita/internal/event/store"
-	"vita/internal/ui/assets"
-	uiConfig "vita/internal/ui/config"
-	"vita/internal/ui/handler"
+	"outsighter/internal/event/store"
+	"outsighter/internal/ui/assets"
+	uiConfig "outsighter/internal/ui/config"
+	"outsighter/internal/ui/handler"
 
 	"github.com/gin-gonic/gin"
 )

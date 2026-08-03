@@ -9,12 +9,12 @@ import (
 	"syscall"
 	"time"
 
-	"vita/internal/analysis"
-	"vita/internal/bus"
-	"vita/internal/cache"
-	"vita/internal/event"
-	eventstore "vita/internal/event/store"
-	"vita/internal/geocode"
+	"outsighter/internal/analysis"
+	"outsighter/internal/bus"
+	"outsighter/internal/cache"
+	"outsighter/internal/event"
+	eventstore "outsighter/internal/event/store"
+	"outsighter/internal/geocode"
 )
 
 const durableName = "event"

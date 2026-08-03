@@ -1,6 +1,6 @@
 package analysis
 
-import "vita/internal/config"
+import "outsighter/internal/config"
 
 const (
 	defaultWorkers           = 4

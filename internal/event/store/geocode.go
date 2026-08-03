@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	"vita/internal/geocode"
+	"outsighter/internal/geocode"
 
 	"github.com/jackc/pgx/v5"
 )

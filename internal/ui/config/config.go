@@ -1,8 +1,8 @@
 package config
 
 import (
-	"vita/internal/config"
-	"vita/internal/event/migrations"
+	"outsighter/internal/config"
+	"outsighter/internal/event/migrations"
 )
 
 const defaultPort = "8080"

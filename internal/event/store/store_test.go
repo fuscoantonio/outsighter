@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"vita/internal/analysis"
-	"vita/internal/collector"
+	"outsighter/internal/analysis"
+	"outsighter/internal/collector"
 )
 
 func testStore(t *testing.T) *Store {

@@ -6,10 +6,10 @@ import (
 	"log"
 	"strings"
 
-	"vita/internal/analysis"
-	"vita/internal/collector"
-	"vita/internal/event/store"
-	"vita/internal/geocode"
+	"outsighter/internal/analysis"
+	"outsighter/internal/collector"
+	"outsighter/internal/event/store"
+	"outsighter/internal/geocode"
 
 	"golang.org/x/sync/singleflight"
 )

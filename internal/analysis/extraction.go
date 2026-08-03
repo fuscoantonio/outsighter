@@ -1,6 +1,6 @@
 package analysis
 
-import "vita/internal/collector"
+import "outsighter/internal/collector"
 
 type EventExtraction struct {
 	Document  collector.Document `json:"document"`

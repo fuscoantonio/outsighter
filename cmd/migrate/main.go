@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	collectormigrations "vita/internal/collector/migrations"
-	"vita/internal/config"
-	eventmigrations "vita/internal/event/migrations"
+	collectormigrations "outsighter/internal/collector/migrations"
+	"outsighter/internal/config"
+	eventmigrations "outsighter/internal/event/migrations"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"

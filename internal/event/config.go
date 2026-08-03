@@ -1,9 +1,9 @@
 package event
 
 import (
-	"vita/internal/config"
-	"vita/internal/event/migrations"
-	"vita/internal/geocode"
+	"outsighter/internal/config"
+	"outsighter/internal/event/migrations"
+	"outsighter/internal/geocode"
 )
 
 const (
