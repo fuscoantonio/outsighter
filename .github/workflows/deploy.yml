@@ -1,8 +1,5 @@
 name: deploy
 
-# Manual on purpose. Publishing an image and putting it in front of people are
-# separate decisions, so this runs when you say so rather than on every push.
-# Whatever you deploy must already have been built by the images workflow.
 on:
   workflow_dispatch:
     inputs:
@@ -17,21 +14,19 @@ jobs:
     permissions:
       contents: read
       packages: read
-    # Two deploys overlapping would race each other onto different revisions,
-    # and the loser would win.
+
     concurrency:
       group: deploy
       cancel-in-progress: false
     steps:
-      # Resolved here rather than on the server, so a branch name is pinned to
-      # the commit it pointed at when the button was pressed. The server holds
-      # a detached checkout and has no local branches to be stale about.
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.revision }}
 
       - id: resolve
-        run: echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        run: |
+          commit="$(git rev-parse HEAD)"
+          echo "short=${commit:0:7}" >> "$GITHUB_OUTPUT"
 
       - name: authorise the runner against the server
         env:
@@ -43,16 +38,24 @@ jobs:
           printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_ed25519
           printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
+      - name: copy deployment files
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          rsync --archive --no-owner --no-group --compress \
+            --rsh "ssh -o BatchMode=yes" \
+            --exclude 'images/' \
+            --exclude 'docker-compose.local.yml' \
+            deployments/ "deploy@$VPS_HOST:/srv/outsighter/deployments/"
+
       - name: deploy
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           REGISTRY_USER: ${{ github.actor }}
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          COMMIT: ${{ steps.resolve.outputs.commit }}
+          IMAGE_TAG: sha-${{ steps.resolve.outputs.short }}
         run: |
-          # This job's own token can read the packages the images workflow
-          # pushed, so the server never needs a long-lived PAT of its own.
           printf '%s\n' "$REGISTRY_TOKEN" | ssh -o BatchMode=yes "deploy@$VPS_HOST" \
             "docker login ghcr.io --username '$REGISTRY_USER' --password-stdin"
           ssh -o BatchMode=yes "deploy@$VPS_HOST" \
-            "/srv/outsighter/deployments/deploy.sh '$COMMIT'"
+            "IMAGE_TAG='$IMAGE_TAG' /srv/outsighter/deployments/deploy.sh"

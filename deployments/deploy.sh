@@ -1,43 +1,38 @@
 #!/usr/bin/env bash
 #
-# Moves the running stack onto a given revision. CI calls this over SSH once
-# images are published, and it works by hand for a rollback:
+# Starts or updates the stack from images already published to the registry.
+# CI copies this file and the rest of deployments/ onto the server from the
+# same commit that built those images, then runs it over SSH.
 #
-#     ./deployments/deploy.sh              # whatever origin/main points at
-#     ./deployments/deploy.sh 293a07e      # back to a known-good commit
+# By hand on the server, for a rollback or a restart:
 #
-# Code and images move together: the image tag is derived from the commit being
-# checked out, which is the same sha- tag the publish job pushes. That is what
-# keeps a rollback down to one argument.
+#     IMAGE_TAG=sha-293a07e ./deploy.sh
+#
+# There is deliberately no git here. The server holds deployment files and
+# nothing else — no source, no toolchain, no credential for the repository.
 
 set -euo pipefail
 
-GIT_REVISION="${1:-origin/main}"
+if [[ -z ${IMAGE_TAG:-} ]]; then
+	echo "IMAGE_TAG is not set (expected something like sha-293a07e)" >&2
+	exit 1
+fi
 
-REPOSITORY_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "${REPOSITORY_ROOT}"
+DEPLOYMENT_DIRECTORY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-git fetch --prune origin
-
-RESOLVED_COMMIT="$(git rev-parse --verify "${GIT_REVISION}^{commit}")"
-# Detached on purpose. This checkout tracks whatever was last deployed, which
-# is not the same thing as a branch and should not pretend to be one.
-git checkout --detach --quiet "${RESOLVED_COMMIT}"
-
-# docker/metadata-action tags each image sha-<first seven of the commit>.
-export IMAGE_TAG="${IMAGE_TAG:-sha-${RESOLVED_COMMIT:0:7}}"
-
+# Compose resolves env_file and bind-mount paths against the directory holding
+# the compose file, so every relative path inside it stays correct.
 compose=(
 	docker compose
-	--file deployments/docker-compose.yml
-	--env-file deployments/.env
+	--file "${DEPLOYMENT_DIRECTORY}/docker-compose.yml"
+	--env-file "${DEPLOYMENT_DIRECTORY}/.env"
 	--profile app
 )
 
-echo "deploying ${RESOLVED_COMMIT:0:7} (images: ${IMAGE_TAG})"
+echo "deploying ${IMAGE_TAG}"
 
-"${compose[@]}" pull
-"${compose[@]}" up --detach
+IMAGE_TAG="${IMAGE_TAG}" "${compose[@]}" pull
+IMAGE_TAG="${IMAGE_TAG}" "${compose[@]}" up --detach
 
 # Without this the disk fills with superseded image layers, and this is the one
 # host where nobody is watching the disk.

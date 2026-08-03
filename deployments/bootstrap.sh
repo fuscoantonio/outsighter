@@ -7,7 +7,6 @@
 
 set -euo pipefail
 
-REPOSITORY_URL="${REPOSITORY_URL:-git@github.com:fuscoantonio/outsighter.git}"
 INSTALL_DIRECTORY="${INSTALL_DIRECTORY:-/srv/outsighter}"
 DEPLOY_USER="${DEPLOY_USER:-deploy}"
 
@@ -16,10 +15,6 @@ COMPOSE_ENVIRONMENT_FILE="${INSTALL_DIRECTORY}/deployments/.env"
 
 announce() {
 	printf '\n==> %s\n' "$*"
-}
-
-as_deploy_user() {
-	runuser -u "${DEPLOY_USER}" -- "$@"
 }
 
 # Secrets are provisioned one key at a time rather than one file at a time, so
@@ -58,7 +53,7 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update --quiet
 # unattended-upgrades is the one thing here that keeps working with no further
 # attention, which matters on a box nobody logs into for weeks at a time.
-apt-get install --yes --quiet git curl openssl ca-certificates unattended-upgrades
+apt-get install --yes --quiet curl openssl ca-certificates rsync unattended-upgrades
 
 announce "creating the ${DEPLOY_USER} user"
 if ! id --user "${DEPLOY_USER}" >/dev/null 2>&1; then
@@ -71,7 +66,6 @@ usermod --append --groups sudo "${DEPLOY_USER}"
 # default, or a DEPLOY_USER override cannot silently write keys to a path
 # nothing reads.
 DEPLOY_HOME="$(getent passwd "${DEPLOY_USER}" | cut --delimiter=: --fields=6)"
-DEPLOY_KEY_PATH="${DEPLOY_HOME}/.ssh/id_ed25519"
 if [[ -z ${DEPLOY_HOME} || ! -d ${DEPLOY_HOME} ]]; then
 	echo "${DEPLOY_USER} has no usable home directory" >&2
 	exit 1
@@ -92,41 +86,15 @@ if ! command -v docker >/dev/null 2>&1; then
 fi
 usermod --append --groups docker "${DEPLOY_USER}"
 
+# Only the directories are made here. The deployment files themselves —
+# compose, the env files, the observability configs — are copied in by CI from
+# the same commit that built the images, so this box never needs the source,
+# a git client, or a credential for the repository.
 announce "preparing ${INSTALL_DIRECTORY}"
-install -d -o "${DEPLOY_USER}" -g "${DEPLOY_USER}" "${INSTALL_DIRECTORY}"
-
-if [[ ! -f ${DEPLOY_KEY_PATH} ]]; then
-	as_deploy_user ssh-keygen -t ed25519 -N "" \
-		-C "${DEPLOY_USER}@$(hostname)" -f "${DEPLOY_KEY_PATH}"
-fi
-
-# Trust-on-first-use would leave the very first clone unauthenticated. This is
-# still keyscan rather than a pinned key, so compare it once against the
-# fingerprints GitHub publishes at
-# https://docs.github.com/authentication/keeping-your-account-secure/githubs-ssh-key-fingerprints
-if ! as_deploy_user test -f "${DEPLOY_HOME}/.ssh/known_hosts" ||
-	! grep --quiet github.com "${DEPLOY_HOME}/.ssh/known_hosts" 2>/dev/null; then
-	ssh-keyscan github.com >> "${DEPLOY_HOME}/.ssh/known_hosts" 2>/dev/null
-	chown "${DEPLOY_USER}:${DEPLOY_USER}" "${DEPLOY_HOME}/.ssh/known_hosts"
-fi
-
-if [[ ! -d ${INSTALL_DIRECTORY}/.git ]]; then
-	announce "cloning ${REPOSITORY_URL}"
-	if ! as_deploy_user git clone "${REPOSITORY_URL}" "${INSTALL_DIRECTORY}"; then
-		cat <<-MESSAGE
-
-		The clone failed. On a first run this is almost always because GitHub
-		does not know this host yet. Add the key below as a read-only deploy
-		key, then run this script again — nothing already done will repeat.
-
-		    https://github.com/fuscoantonio/outsighter/settings/keys/new
-
-		$(cat "${DEPLOY_KEY_PATH}.pub")
-
-		MESSAGE
-		exit 1
-	fi
-fi
+install -d -o "${DEPLOY_USER}" -g "${DEPLOY_USER}" \
+	"${INSTALL_DIRECTORY}" \
+	"${INSTALL_DIRECTORY}/deployments" \
+	"${INSTALL_DIRECTORY}/deployments/env"
 
 # The postgres image only reads POSTGRES_PASSWORD when it initialises an empty
 # data directory. Generating one now, before the first start, is the difference
@@ -156,7 +124,7 @@ ensure_secret "${COMPOSE_ENVIRONMENT_FILE}" POSTGRES_PASSWORD "$(generated_passw
 
 announce "done"
 cat <<-MESSAGE
-	Two values still need filling in by hand, both already generated as empty:
+	Two values still need filling in by hand, both created empty:
 
 	    ${SECRETS_FILE}
 	        GEMINI_API_KEY
@@ -164,11 +132,10 @@ cat <<-MESSAGE
 	    ${COMPOSE_ENVIRONMENT_FILE}
 	        CLOUDFLARE_TUNNEL_TOKEN   (Zero Trust -> Networks -> Tunnels)
 
-	Then bring it up:
+	Nothing else is needed on this box. Run the deploy workflow and CI will
+	copy the deployment files across and start the stack.
 
-	    sudo -u ${DEPLOY_USER} ${INSTALL_DIRECTORY}/deployments/deploy.sh
-
-	For CI to deploy on its own, add these repository secrets:
+	Add these repository secrets first:
 
 	    VPS_HOST          $(hostname --all-ip-addresses | awk '{print $1}')
 	    VPS_SSH_KEY       a private key whose public half is in ${DEPLOY_HOME}/.ssh/authorized_keys
