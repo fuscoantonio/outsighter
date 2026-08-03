@@ -22,10 +22,30 @@ as_deploy_user() {
 	runuser -u "${DEPLOY_USER}" -- "$@"
 }
 
-write_private_file() {
-	local path="$1"
-	install -m 600 -o "${DEPLOY_USER}" -g "${DEPLOY_USER}" /dev/null "${path}"
-	cat > "${path}"
+# Secrets are provisioned one key at a time rather than one file at a time, so
+# that adding a database later means adding a line below and re-running. A
+# missing key is not harmless: cmd/migrate falls back to the database name and
+# runs ALTER ROLE with it, so an absent *_DATABASE_PASSWORD silently downgrades
+# a generated password to a dictionary word on the next deploy.
+#
+# Existing values are never touched. Rotating one stays a deliberate act:
+# delete the line and re-run.
+ensure_secret() {
+	local path="$1" key="$2" value="${3:-}"
+
+	if [[ ! -f ${path} ]]; then
+		install -m 600 -o "${DEPLOY_USER}" -g "${DEPLOY_USER}" /dev/null "${path}"
+	fi
+
+	if ! grep --quiet "^${key}=" "${path}"; then
+		printf '%s=%s\n' "${key}" "${value}" >> "${path}"
+		printf '    added %s\n' "${key}"
+	fi
+}
+
+# Hex, so the value drops into a postgres:// DSN without any escaping.
+generated_password() {
+	openssl rand -hex 32
 }
 
 if [[ ${EUID} -ne 0 ]]; then
@@ -121,25 +141,18 @@ if docker volume ls --quiet --filter name=postgres-data | grep --quiet .; then
 	MESSAGE
 fi
 
-if [[ ! -f ${SECRETS_FILE} ]]; then
-	announce "generating ${SECRETS_FILE}"
-	# Hex, so the value drops into a postgres:// DSN without any escaping.
-	write_private_file "${SECRETS_FILE}" <<-SECRETS
-		GEMINI_API_KEY=
-		COLLECTION_DATABASE_PASSWORD=$(openssl rand -hex 32)
-		EVENTS_DATABASE_PASSWORD=$(openssl rand -hex 32)
-	SECRETS
-fi
+announce "provisioning secrets"
 
-if [[ ! -f ${COMPOSE_ENVIRONMENT_FILE} ]]; then
-	announce "generating ${COMPOSE_ENVIRONMENT_FILE}"
-	# This file holds what Compose itself has to interpolate while building the
-	# stack; secrets.env holds what the services read once they are running.
-	write_private_file "${COMPOSE_ENVIRONMENT_FILE}" <<-ENVIRONMENT
-		CLOUDFLARE_TUNNEL_TOKEN=
-		POSTGRES_PASSWORD=$(openssl rand -hex 32)
-	ENVIRONMENT
-fi
+# What the services read once they are running. One line per database; the key
+# is the uppercased database name plus _DATABASE_PASSWORD.
+ensure_secret "${SECRETS_FILE}" GEMINI_API_KEY
+ensure_secret "${SECRETS_FILE}" COLLECTION_DATABASE_PASSWORD "$(generated_password)"
+ensure_secret "${SECRETS_FILE}" EVENTS_DATABASE_PASSWORD "$(generated_password)"
+
+# What Compose itself has to interpolate while building the stack, which is a
+# different job from the above and so a different file.
+ensure_secret "${COMPOSE_ENVIRONMENT_FILE}" CLOUDFLARE_TUNNEL_TOKEN
+ensure_secret "${COMPOSE_ENVIRONMENT_FILE}" POSTGRES_PASSWORD "$(generated_password)"
 
 announce "done"
 cat <<-MESSAGE
