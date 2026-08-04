@@ -29,6 +29,25 @@ func (e *Env) RequireInt(key string) int {
 	return e.parseInt(key, raw, 0)
 }
 
+func (e *Env) RequireFloats(key string) []float64 {
+	raw := e.Require(key)
+	if raw == "" {
+		return nil
+	}
+
+	parts := strings.Split(raw, ",")
+	values := make([]float64, 0, len(parts))
+	for _, part := range parts {
+		value, err := strconv.ParseFloat(strings.TrimSpace(part), 64)
+		if err != nil {
+			e.invalid = append(e.invalid, fmt.Sprintf("%s=%q is not a comma-separated list of numbers", key, raw))
+			return nil
+		}
+		values = append(values, value)
+	}
+	return values
+}
+
 func (e *Env) Default(key, fallback string) string {
 	if value := strings.TrimSpace(os.Getenv(key)); value != "" {
 		return value

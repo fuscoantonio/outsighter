@@ -4,7 +4,6 @@ import type { EventGroupId } from './domain/time'
 export const TEXT = {
 	app: {
 		name: "What's happening",
-		scope: 'Trieste',
 		tagline: 'Everything the town admitted to, in public, on the record.',
 		liveCount: (count: number) => `${count} under way`,
 	},

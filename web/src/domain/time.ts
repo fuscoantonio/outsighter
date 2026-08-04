@@ -1,5 +1,4 @@
 import { TEXT, LOCALE } from '../text'
-import { SCOPE_TIMEZONE } from './scope'
 import { CATEGORY_COLOR } from './categories'
 import type { CategoryId, PreparedEvent, Event } from './event'
 
@@ -77,26 +76,22 @@ export function isLive(event: PreparedEvent, now: number): boolean {
 const clockFormat = new Intl.DateTimeFormat(LOCALE, {
 	hour: '2-digit',
 	minute: '2-digit',
-	timeZone: SCOPE_TIMEZONE,
 })
 
 const weekdayFormat = new Intl.DateTimeFormat(LOCALE, {
 	weekday: 'long',
-	timeZone: SCOPE_TIMEZONE,
 })
 
 const dateFormat = new Intl.DateTimeFormat(LOCALE, {
 	weekday: 'short',
 	day: 'numeric',
 	month: 'short',
-	timeZone: SCOPE_TIMEZONE,
 })
 
 const dayKeyFormat = new Intl.DateTimeFormat('en-CA', {
 	year: 'numeric',
 	month: '2-digit',
 	day: '2-digit',
-	timeZone: SCOPE_TIMEZONE,
 })
 
 export function clock(ms: number): string {
