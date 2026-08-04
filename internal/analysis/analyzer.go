@@ -11,6 +11,18 @@ const (
 	AnalyzerTypeGemini AnalyzerType = "gemini"
 )
 
+const (
+	PrecisionExact    = "exact"
+	PrecisionRough    = "rough"
+	PrecisionDateOnly = "date_only"
+)
+
+const (
+	DurationSingleInstance     = "single_instance"
+	DurationMultiDayContinuous = "multi_day_continuous"
+	DurationRecurring          = "recurring"
+)
+
 type InferredEvent struct {
 	Title              string   `json:"title"`
 	Subtitle           string   `json:"subtitle"`
@@ -80,7 +92,7 @@ func DefaultAnalyzerOptions() AnalyzerOptions {
 						Description: "A short, clear title for the event. Purely factual: this is what gets searched and sorted, so no jokes, editorialising or flourishes belong here.",
 					},
 					"subtitle": {
-						Type: "string",
+						Type:        "string",
 						Description: "One short line, at most twenty words, that adds something the title does not already say - the detail a local would actually want to know. Never restate the title, the time or the place, all of which are shown separately. Return an empty string rather than padding when the text gives you nothing worth adding. Follow the register set out in the instructions above.",
 					},
 					"start_time": {
@@ -92,12 +104,18 @@ func DefaultAnalyzerOptions() AnalyzerOptions {
 						Description: "Inferred end date and time in RFC3339 format with the UTC offset, same rules as start_time. If an end time is not explicitly mentioned, infer a logical duration based on the activity category ONLY if the start time is precise. If the time frame is entirely open-ended or the start time is rough, leave this empty.",
 					},
 					"start_time_precision": {
-						Type:        "string",
-						Description: "The level of precision of the start time. Use one of these exact values: 'exact' (if given a specific hour/minute like 15:30), 'rough' (if given a general time of day like 'afternoon', 'morning', 'evening'), or 'date_only' (if only the day is known without any time indicator).",
+						Type: "string",
+						Description: fmt.Sprintf(
+							"The level of precision of the start time. Use one of these exact values: %q (if given a specific hour/minute like 15:30), %q (if given a general time of day like 'afternoon', 'morning', 'evening'), or %q (if only the day is known without any time indicator).",
+							PrecisionExact, PrecisionRough, PrecisionDateOnly,
+						),
 					},
 					"duration_type": {
-						Type:        "string",
-						Description: "Description: Use 'single_instance' for discrete events (a concert). Use 'multi_day_continuous' for ongoing events (an art exhibition all month). Use 'recurring' for repeating discrete events (e.g., 'every Monday').",
+						Type: "string",
+						Description: fmt.Sprintf(
+							"Use %q for discrete events (a concert). Use %q for ongoing events (an art exhibition all month). Use %q for repeating discrete events (e.g., 'every Monday').",
+							DurationSingleInstance, DurationMultiDayContinuous, DurationRecurring,
+						),
 					},
 					"location": {
 						Type:        "string",

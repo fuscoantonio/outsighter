@@ -129,24 +129,11 @@ func (s *Store) matchExisting(ctx context.Context, tx pgx.Tx, title, precision, 
 		longitude, latitude = &point.Longitude, &point.Latitude
 	}
 
-	// Two tellings of one event agree on the instant only when both actually
-	// stated a time. Where either says otherwise, the clock component was
-	// invented downstream — one page gave a date and it became 07:00, another
-	// gave 09:00 — so comparing instants would reject a match on a difference
-	// nobody published. Falling back to the day is what that admission is for.
-	//
-	// The day has to be the local one. A date with no time becomes local
-	// midnight, which in summer is 22:00 UTC the day before: comparing UTC days
-	// would put a fabricated midnight on the wrong side of the boundary and
-	// miss exactly the match this branch exists to make.
-	//
-	// The window is a range rather than a date_trunc on the column so it still
-	// reads the index on start_time.
 	rows, err := tx.Query(ctx, `
 		SELECT id, title
 		FROM event
 		WHERE (
-		    CASE WHEN $5 = 'exact' AND coalesce(start_time_precision, '') = 'exact'
+		    CASE WHEN $5 = $7 AND coalesce(start_time_precision, '') = $7
 		      THEN start_time = $1
 		      ELSE start_time >= (date_trunc('day', $1::timestamptz AT TIME ZONE $6) AT TIME ZONE $6)
 		       AND start_time <  (date_trunc('day', $1::timestamptz AT TIME ZONE $6) AT TIME ZONE $6) + interval '1 day'
@@ -156,7 +143,8 @@ func (s *Store) matchExisting(ctx context.Context, tx pgx.Tx, title, precision, 
 		    $2::double precision IS NULL OR geom IS NULL
 		    OR ST_DWithin(geom, ST_SetSRID(ST_MakePoint($2, $3), 4326)::geography, $4)
 		  )`,
-		startTime, longitude, latitude, separateVenuesMetres, precision, timezone)
+		startTime, longitude, latitude, separateVenuesMetres, precision, timezone,
+		analysis.PrecisionExact)
 	if err != nil {
 		return "", fmt.Errorf("looking for an existing event titled %q: %w", title, err)
 	}
