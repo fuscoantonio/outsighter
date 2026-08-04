@@ -106,6 +106,16 @@ func parseFilter(context *gin.Context) (store.EventFilter, error) {
 		filter.BBox = box
 	}
 
+	hasPoint := true
+	if raw := context.Query("hasPoint"); raw != "" {
+		value, err := strconv.ParseBool(raw)
+		if err != nil {
+			return filter, errBadRequest("hasPoint must be true or false")
+		}
+		hasPoint = value
+	}
+	filter.HasPoint = &hasPoint
+
 	if raw := context.Query("categories"); raw != "" {
 		for _, category := range strings.Split(raw, ",") {
 			if trimmed := strings.TrimSpace(category); trimmed != "" {
