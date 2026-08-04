@@ -1,15 +1,25 @@
 package config
 
 import (
+	"fmt"
+
 	"outsighter/internal/config"
 	"outsighter/internal/event/migrations"
 )
 
-const defaultPort = "8080"
+const (
+	defaultPort  = "8080"
+	boundsValues = 4
+)
 
 type Config struct {
 	EventsDSN string
 	Port      string
+	Map       Map
+}
+
+type Map struct {
+	Bounds []float64
 }
 
 func LoadConfig() (Config, error) {
@@ -24,8 +34,13 @@ func LoadConfig() (Config, error) {
 
 	port := env.Default("UI_SERVER_PORT", defaultPort)
 
+	mapBounds := env.RequireFloats("MAP_BOUNDS")
+
 	if err := env.Err(); err != nil {
 		return Config{}, err
+	}
+	if len(mapBounds) != boundsValues {
+		return Config{}, fmt.Errorf("MAP_BOUNDS needs %d values (minLon,minLat,maxLon,maxLat), got %d", boundsValues, len(mapBounds))
 	}
 
 	return Config{
@@ -34,5 +49,6 @@ func LoadConfig() (Config, error) {
 			databaseName, databaseSSLMode,
 		),
 		Port: port,
+		Map:  Map{Bounds: mapBounds},
 	}, nil
 }

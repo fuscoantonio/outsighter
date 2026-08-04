@@ -45,7 +45,7 @@ func Initialize() {
 
 	server := &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           newRouter(eventStore, app, assets.Built()),
+		Handler:           newRouter(eventStore, cfg.Map, app, assets.Built()),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
@@ -66,14 +66,18 @@ func Initialize() {
 	}
 }
 
-func newRouter(eventStore *store.Store, app fs.FS, built bool) *gin.Engine {
+func newRouter(eventStore *store.Store, mapConfig uiConfig.Map, app fs.FS, built bool) *gin.Engine {
 	router := gin.New()
 	router.Use(gin.Recovery())
 
 	events := handler.NewEvents(eventStore)
+	config := handler.NewConfig(handler.Config{
+		Map: handler.MapConfig{Bounds: mapConfig.Bounds},
+	})
 
 	api := router.Group("/api")
 	{
+		api.GET("/config", config.Get)
 		api.GET("/events", events.List)
 		api.GET("/events/:id", events.Get)
 	}

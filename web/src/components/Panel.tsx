@@ -115,7 +115,7 @@ function Masthead({ liveCount }: { liveCount: number }) {
 		<div className="px-4 pt-4">
 			<div className="flex items-baseline justify-between gap-3">
 				<h1 className="font-display text-[30px] leading-none text-ink">
-					{TEXT.app.scope}
+					{TEXT.app.name}
 				</h1>
 				{liveCount > 0 && (
 					<span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.06em] text-live uppercase">

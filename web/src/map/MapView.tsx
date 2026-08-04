@@ -11,7 +11,7 @@ import {
 
 import { useAppStore, windowBounds } from '../state/store'
 import { useVisibleEvents } from '../state/selectors'
-import { SCOPE_BOUNDS } from '../domain/scope'
+import { mapBounds } from '../domain/config'
 import { BASEMAP_STYLE, addPaperWash } from './basemap'
 import { addCategoryIcons } from './icons'
 import { HoverPreview } from '../components/HoverPreview'
@@ -74,7 +74,7 @@ export function MapView({ bottomInset, leftInset }: MapViewProps) {
 		const map = new MapLibreMap({
 			container: containerRef.current,
 			style: BASEMAP_STYLE,
-			bounds: SCOPE_BOUNDS,
+			bounds: mapBounds(),
 			fitBoundsOptions: { padding: 48 },
 			attributionControl: { compact: true },
 			pitchWithRotate: false,
@@ -86,7 +86,7 @@ export function MapView({ bottomInset, leftInset }: MapViewProps) {
 
 		map.on('load', () => {
 			const { bottomInset: bottom, leftInset: left } = insetRef.current
-			map.fitBounds(SCOPE_BOUNDS, {
+			map.fitBounds(mapBounds(), {
 				padding: { top: 32, right: 32, bottom: bottom + 24, left: left + 32 },
 				animate: false,
 			})
