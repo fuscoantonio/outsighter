@@ -1,7 +1,7 @@
 import type { CategoryId, Mood } from './domain/event'
 import type { EventGroupId } from './domain/time'
 
-export const COPY = {
+export const TEXT = {
 	app: {
 		name: "What's happening",
 		scope: 'Trieste',

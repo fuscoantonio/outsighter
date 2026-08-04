@@ -1,4 +1,4 @@
-import { COPY } from '../copy'
+import { TEXT } from '../text'
 import {
 	CATEGORY_COLOR,
 	CATEGORY_ORDER,
@@ -60,7 +60,7 @@ export function CategoryFilter({ scrollable = false }: CategoryFilterProps) {
 					onClick={clearCategories}
 					className="ml-0.5 shrink-0 rounded-full px-2 py-[3px] text-[11px] text-ink-faint underline decoration-rule-strong underline-offset-2 transition-colors hover:text-ink"
 				>
-					{COPY.filters.clear}
+					{TEXT.filters.clear}
 				</button>
 			)}
 		</div>

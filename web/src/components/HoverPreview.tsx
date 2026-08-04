@@ -1,4 +1,4 @@
-import { COPY } from '../copy'
+import { TEXT } from '../text'
 import type { PreparedEvent } from '../domain/event'
 import { categoryColor, categoryLabel } from '../domain/categories'
 import { describeRelative, describeStart, isLive } from '../domain/time'
@@ -37,7 +37,7 @@ export function HoverPreview({ event, now }: HoverPreviewProps) {
 								<span className="animate-live-breath absolute inset-0 rounded-full bg-live" />
 								<span className="relative h-1.5 w-1.5 rounded-full bg-live" />
 							</span>
-							{COPY.row.live}
+							{TEXT.row.live}
 						</span>
 					)}
 				</div>

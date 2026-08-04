@@ -1,4 +1,4 @@
-import { COPY } from '../copy'
+import { TEXT } from '../text'
 import { CATEGORY_GLYPH } from './icons'
 export { CATEGORY_GLYPH }
 import type { CategoryId } from './event'
@@ -40,7 +40,7 @@ export function categoryColor(id: CategoryId | undefined): string {
 }
 
 export function categoryLabel(id: CategoryId | undefined): string {
-	return (id && COPY.categories[id]) ?? COPY.categoryFallback
+	return (id && TEXT.categories[id]) ?? TEXT.categoryFallback
 }
 
 export const CATEGORY_COLOR_MATCH: string[] = CATEGORY_ORDER.flatMap(
