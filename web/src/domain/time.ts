@@ -1,4 +1,4 @@
-import { COPY, LOCALE } from '../copy'
+import { TEXT, LOCALE } from '../text'
 import { SCOPE_TIMEZONE } from './scope'
 import { CATEGORY_COLOR } from './categories'
 import type { CategoryId, PreparedEvent, Event } from './event'
@@ -117,31 +117,31 @@ function dayOffset(ms: number, now: number): number {
 }
 
 export function describeStart(event: PreparedEvent, now: number): string {
-	if (!isPlaceable(event)) return COPY.time.noDate
+	if (!isPlaceable(event)) return TEXT.time.noDate
 
 	const offset = dayOffset(event.startMs, now)
 	const dayLabel =
 		offset === 0
 			? ''
 			: offset === 1
-				? COPY.time.tomorrow
+				? TEXT.time.tomorrow
 				: offset === -1
-					? COPY.time.yesterday
+					? TEXT.time.yesterday
 					: offset > 1 && offset < 7
 						? weekdayFormat.format(event.startMs)
 						: fullDate(event.startMs)
 
 	if (event.startTimePrecision === 'date_only') {
 		return offset === 0
-			? COPY.time.sometimeToday
-			: COPY.time.sometimeOn(dayLabel)
+			? TEXT.time.sometimeToday
+			: TEXT.time.sometimeOn(dayLabel)
 	}
 
 	const time = clock(event.startMs)
 	const timeLabel =
-		event.startTimePrecision === 'rough' ? COPY.time.approximately(time) : time
+		event.startTimePrecision === 'rough' ? TEXT.time.approximately(time) : time
 
-	return dayLabel ? COPY.time.onDayAt(dayLabel, timeLabel) : timeLabel
+	return dayLabel ? TEXT.time.onDayAt(dayLabel, timeLabel) : timeLabel
 }
 
 export function describeRelative(event: PreparedEvent, now: number): string {
@@ -150,21 +150,21 @@ export function describeRelative(event: PreparedEvent, now: number): string {
 	if (isLive(event, now)) {
 		const remaining = event.endMs - now
 		if (remaining < 90 * MINUTE) {
-			return COPY.time.endsIn(
-				COPY.time.minutes(Math.max(1, Math.round(remaining / MINUTE))),
+			return TEXT.time.endsIn(
+				TEXT.time.minutes(Math.max(1, Math.round(remaining / MINUTE))),
 			)
 		}
-		return COPY.time.endsAround(clock(event.endMs))
+		return TEXT.time.endsAround(clock(event.endMs))
 	}
 
 	const delta = event.startMs - now
-	if (delta < 0) return COPY.time.ago(humanGap(-delta))
-	return COPY.time.startsIn(humanGap(delta))
+	if (delta < 0) return TEXT.time.ago(humanGap(-delta))
+	return TEXT.time.startsIn(humanGap(delta))
 }
 
 function humanGap(ms: number): string {
 	if (ms < HOUR) {
-		return COPY.time.minutes(Math.max(1, Math.round(ms / MINUTE)))
+		return TEXT.time.minutes(Math.max(1, Math.round(ms / MINUTE)))
 	}
 	if (ms < DAY) {
 		const hours = ms / HOUR
@@ -172,10 +172,10 @@ function humanGap(ms: number): string {
 			hours < 3
 				? (Math.round(hours * 2) / 2).toString().replace('.5', '½')
 				: String(Math.round(hours))
-		return COPY.time.hours(label)
+		return TEXT.time.hours(label)
 	}
 	const days = Math.round(ms / DAY)
-	return days === 1 ? COPY.time.oneDay : COPY.time.days(days)
+	return days === 1 ? TEXT.time.oneDay : TEXT.time.days(days)
 }
 
 export type EventGroupId = 'live' | 'soon' | 'later' | 'past' | 'undated'
@@ -220,7 +220,7 @@ export function groupEvents(
 		.filter((id) => buckets[id].length > 0)
 		.map((id) => ({
 			id,
-			label: COPY.sections[id],
+			label: TEXT.sections[id],
 			events: buckets[id].sort((a, b) => a.startMs - b.startMs),
 		}))
 }

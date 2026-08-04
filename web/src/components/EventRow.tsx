@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { COPY } from '../copy'
+import { TEXT } from '../text'
 import type { PreparedEvent } from '../domain/event'
 import { categoryColor, categoryLabel } from '../domain/categories'
 import { describeRelative, describeStart, isLive } from '../domain/time'
@@ -55,7 +55,7 @@ export const EventRow = memo(function EventRow({
 					</span>
 					{live && (
 						<span className="shrink-0 text-[10px] font-semibold tracking-[0.09em] text-live uppercase">
-							{COPY.row.live}
+							{TEXT.row.live}
 						</span>
 					)}
 				</span>
@@ -80,7 +80,7 @@ export const EventRow = memo(function EventRow({
 
 				{!event.point && (
 					<span className="mt-1 inline-block text-[11px] text-ink-faint italic">
-						{COPY.row.notOnMap}
+						{TEXT.row.notOnMap}
 					</span>
 				)}
 			</span>

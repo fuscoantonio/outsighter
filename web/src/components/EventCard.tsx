@@ -1,4 +1,4 @@
-import { COPY } from '../copy'
+import { TEXT } from '../text'
 import type { PreparedEvent } from '../domain/event'
 import { categoryColor, categoryLabel } from '../domain/categories'
 import { CategoryIcon } from './CategoryIcon'
@@ -38,7 +38,7 @@ export function EventCard({ event, now, onClose }: EventCardProps) {
 							strokeLinejoin="round"
 						/>
 					</svg>
-					{COPY.card.back}
+					{TEXT.card.back}
 				</button>
 
 				{live && (
@@ -47,7 +47,7 @@ export function EventCard({ event, now, onClose }: EventCardProps) {
 							<span className="animate-live-breath absolute inset-0 rounded-full bg-live" />
 							<span className="relative h-1.5 w-1.5 rounded-full bg-live" />
 						</span>
-						{COPY.card.liveBadge}
+						{TEXT.card.liveBadge}
 					</span>
 				)}
 			</div>
@@ -83,7 +83,7 @@ export function EventCard({ event, now, onClose }: EventCardProps) {
 					className="mt-5 space-y-3 border-l-2 pl-3.5"
 					style={{ borderColor: `${accent}66` }}
 				>
-					<Field label={COPY.card.when}>
+					<Field label={TEXT.card.when}>
 						<span className="text-ink">{describeStart(event, now)}</span>
 						{isPlaceable(event) && (
 							<>
@@ -91,32 +91,32 @@ export function EventCard({ event, now, onClose }: EventCardProps) {
 								<span className="mt-0.5 block text-[12px] text-ink-faint tabular-nums">
 									{fullDate(event.startMs)}, {clock(event.startMs)}–
 									{clock(event.endMs)}
-									{!event.endTime && COPY.card.estimatedEnd}
+									{!event.endTime && TEXT.card.estimatedEnd}
 								</span>
 							</>
 						)}
 					</Field>
 
 					{event.locationText && (
-						<Field label={COPY.card.where}>
+						<Field label={TEXT.card.where}>
 							<span className="text-ink">{event.locationText}</span>
 							{!event.point && (
 								<span className="mt-0.5 block text-[12px] text-ink-faint italic">
-									{COPY.card.notPlaced}
+									{TEXT.card.notPlaced}
 								</span>
 							)}
 						</Field>
 					)}
 
 					{event.organizer && (
-						<Field label={COPY.card.who}>
+						<Field label={TEXT.card.who}>
 							<span className="text-ink">{event.organizer}</span>
 						</Field>
 					)}
 
 					{event.mood && event.mood !== 'unknown' && (
-						<Field label={COPY.card.mood}>
-							<span className="text-ink">{COPY.moods[event.mood]}</span>
+						<Field label={TEXT.card.mood}>
+							<span className="text-ink">{TEXT.moods[event.mood]}</span>
 						</Field>
 					)}
 				</div>
@@ -137,8 +137,8 @@ export function EventCard({ event, now, onClose }: EventCardProps) {
 				<div className="mt-6 border-t border-rule/70 pt-3.5">
 					<h3 className="text-[10.5px] font-semibold tracking-[0.1em] text-ink-faint uppercase">
 						{event.mentionCount === 1
-							? COPY.card.reportedOnce
-							: COPY.card.reportedTimes(event.mentionCount)}
+							? TEXT.card.reportedOnce
+							: TEXT.card.reportedTimes(event.mentionCount)}
 					</h3>
 					<ul className="mt-2 space-y-1.5">
 						{event.sources.map((source, index) => (
@@ -166,7 +166,7 @@ export function EventCard({ event, now, onClose }: EventCardProps) {
 					</ul>
 					{event.isFamilyFriendly === false && (
 						<p className="mt-3 text-[11.5px] text-ink-faint italic">
-							{COPY.card.notFamilyFriendly}
+							{TEXT.card.notFamilyFriendly}
 						</p>
 					)}
 				</div>

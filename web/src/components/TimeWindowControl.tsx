@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { COPY } from '../copy'
+import { TEXT } from '../text'
 import { HOUR, MINUTE, clock } from '../domain/time'
 import { WINDOW_PRESETS, useAppStore } from '../state/store'
 
@@ -89,7 +89,7 @@ export function TimeWindowControl({ compact = false }: TimeWindowControlProps) {
 							max={STEPS.length - 1}
 							step={1}
 							value={pastIndex}
-							aria-label={COPY.timeWindow.lookBack}
+							aria-label={TEXT.timeWindow.lookBack}
 							onChange={(changeEvent) =>
 								setWindow({
 									...timeWindow,
@@ -101,7 +101,7 @@ export function TimeWindowControl({ compact = false }: TimeWindowControlProps) {
 						<span className="flex shrink-0 flex-col items-center leading-none">
 							<span className="h-3 w-px bg-ink-faint" aria-hidden />
 							<span className="mt-1 text-[9.5px] font-semibold tracking-[0.08em] text-ink-soft uppercase">
-								{COPY.timeWindow.now}
+								{TEXT.timeWindow.now}
 							</span>
 						</span>
 
@@ -112,7 +112,7 @@ export function TimeWindowControl({ compact = false }: TimeWindowControlProps) {
 							max={STEPS.length - 1}
 							step={1}
 							value={futureIndex}
-							aria-label={COPY.timeWindow.lookAhead}
+							aria-label={TEXT.timeWindow.lookAhead}
 							onChange={(changeEvent) =>
 								setWindow({
 									...timeWindow,

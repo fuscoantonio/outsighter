@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { COPY } from '../copy'
+import { TEXT } from '../text'
 import {
 	SNAP_FRACTION,
 	SNAP_ORDER as ORDER,
@@ -81,7 +81,7 @@ export function BottomSheet({ snap, onSnapChange, children }: BottomSheetProps) 
 			<div
 				role="button"
 				tabIndex={0}
-				aria-label={COPY.sidebar.resizeSheet}
+				aria-label={TEXT.sidebar.resizeSheet}
 				onPointerDown={onPointerDown}
 				onPointerMove={onPointerMove}
 				onPointerUp={onPointerUp}

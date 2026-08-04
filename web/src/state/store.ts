@@ -7,7 +7,7 @@ import {
 	sectionFor,
 	type EventGroupId,
 } from '../domain/time'
-import { COPY } from '../copy'
+import { TEXT } from '../text'
 import { FETCH_MARGIN_MS, fetchEvents } from '../api/events'
 
 export interface TimeWindow {
@@ -17,19 +17,19 @@ export interface TimeWindow {
 
 export const WINDOW_PRESETS: { label: string; window: TimeWindow }[] = [
 	{
-		label: COPY.timeWindow.presets.now,
+		label: TEXT.timeWindow.presets.now,
 		window: { pastMs: 30 * MINUTE, futureMs: HOUR },
 	},
 	{
-		label: COPY.timeWindow.presets.hours3,
+		label: TEXT.timeWindow.presets.hours3,
 		window: { pastMs: 3 * HOUR, futureMs: 3 * HOUR },
 	},
 	{
-		label: COPY.timeWindow.presets.today,
+		label: TEXT.timeWindow.presets.today,
 		window: { pastMs: 6 * HOUR, futureMs: 12 * HOUR },
 	},
 	{
-		label: COPY.timeWindow.presets.days2,
+		label: TEXT.timeWindow.presets.days2,
 		window: { pastMs: 12 * HOUR, futureMs: 48 * HOUR },
 	},
 ]
