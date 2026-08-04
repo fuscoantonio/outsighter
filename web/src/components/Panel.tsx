@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { COPY } from '../copy'
+import { TEXT } from '../text'
 import { useAppStore } from '../state/store'
 import { useSelectedEvent, useVisibleEvents } from '../state/selectors'
 import { isLive } from '../domain/time'
@@ -97,7 +97,7 @@ export function Panel({ variant = 'sidebar' }: PanelProps) {
 						type="search"
 						value={query}
 						onChange={(changeEvent) => setQuery(changeEvent.target.value)}
-						placeholder={COPY.search.placeholder}
+						placeholder={TEXT.search.placeholder}
 						className="w-full rounded-md border border-rule bg-paper py-1.5 pr-2.5 pl-8 text-[13px] text-ink placeholder:text-ink-faint focus:border-rule-strong focus:outline-none"
 					/>
 				</label>
@@ -115,7 +115,7 @@ function Masthead({ liveCount }: { liveCount: number }) {
 		<div className="px-4 pt-4">
 			<div className="flex items-baseline justify-between gap-3">
 				<h1 className="font-display text-[30px] leading-none text-ink">
-					{COPY.app.scope}
+					{TEXT.app.scope}
 				</h1>
 				{liveCount > 0 && (
 					<span className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.06em] text-live uppercase">
@@ -123,12 +123,12 @@ function Masthead({ liveCount }: { liveCount: number }) {
 							<span className="animate-live-breath absolute inset-0 rounded-full bg-live" />
 							<span className="relative h-1.5 w-1.5 rounded-full bg-live" />
 						</span>
-						{COPY.app.liveCount(liveCount)}
+						{TEXT.app.liveCount(liveCount)}
 					</span>
 				)}
 			</div>
 			<p className="mt-1 font-display text-[15px] leading-snug text-ink-faint italic">
-				{COPY.app.tagline}
+				{TEXT.app.tagline}
 			</p>
 		</div>
 	)

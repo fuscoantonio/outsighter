@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import type { PreparedEvent } from '../domain/event'
-import { COPY } from '../copy'
+import { TEXT } from '../text'
 import {
 	groupEvents,
 	type EventGroup,
@@ -48,7 +48,7 @@ export function EventList({ scrollElement, scrollMargin }: EventListProps) {
 			...grouped,
 			{
 				id: 'undated',
-				label: COPY.sections.undated,
+				label: TEXT.sections.undated,
 				events: undatedEvents,
 			},
 		]
@@ -96,10 +96,10 @@ export function EventList({ scrollElement, scrollMargin }: EventListProps) {
 	if (rows.length === 0) {
 		const [title, body] =
 			loadState === 'loading'
-				? [COPY.list.loadingTitle, COPY.list.loadingBody]
+				? [TEXT.list.loadingTitle, TEXT.list.loadingBody]
 				: loadState === 'error'
-					? [COPY.list.errorTitle, loadError ?? COPY.list.errorBody]
-					: [COPY.list.emptyTitle, COPY.list.emptyBody]
+					? [TEXT.list.errorTitle, loadError ?? TEXT.list.errorBody]
+					: [TEXT.list.emptyTitle, TEXT.list.emptyBody]
 
 		return (
 			<div className="flex flex-col items-center justify-center gap-2 px-8 py-20 text-center">
@@ -184,7 +184,7 @@ function SectionHeader({
 				/>
 			</svg>
 			<h2 className="text-[11px] font-semibold tracking-[0.1em] text-ink-soft uppercase">
-				{COPY.sections[section]}
+				{TEXT.sections[section]}
 			</h2>
 			<span className="text-[11px] tabular-nums text-ink-faint">{count}</span>
 		</button>

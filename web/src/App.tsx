@@ -5,7 +5,7 @@ import { BottomSheet } from './components/BottomSheet'
 import { SNAP_FRACTION, type SnapPoint } from './components/snapPoints'
 import { TimeWindowControl } from './components/TimeWindowControl'
 import { useMediaQuery } from './hooks/useMediaQuery'
-import { COPY } from './copy'
+import { TEXT } from './text'
 import { useAppStore } from './state/store'
 import { useVisibleEvents } from './state/selectors'
 
@@ -75,10 +75,10 @@ export default function App() {
 							onClick={() => setSidebarOpen(!sidebarOpen)}
 							aria-expanded={sidebarOpen}
 							aria-label={
-								sidebarOpen ? COPY.sidebar.collapse : COPY.sidebar.expand
+								sidebarOpen ? TEXT.sidebar.collapse : TEXT.sidebar.expand
 							}
 							title={
-								sidebarOpen ? COPY.sidebar.collapse : COPY.sidebar.expand
+								sidebarOpen ? TEXT.sidebar.collapse : TEXT.sidebar.expand
 							}
 							className="absolute top-1/2 -right-7 z-20 flex h-14 w-7 -translate-y-1/2 items-center justify-center rounded-r-lg border border-l-0 border-rule bg-paper-raised text-ink-soft shadow-panel transition-colors hover:text-ink"
 						>
@@ -135,11 +135,11 @@ function MapLegend() {
 				{visibleEvents.length}
 			</div>
 			<div className="mt-0.5 text-[10.5px] tracking-wide text-ink-faint uppercase">
-				{COPY.legend.inWindow}
+				{TEXT.legend.inWindow}
 			</div>
 			{hidden > 0 && (
 				<div className="mt-1 max-w-[15ch] text-[10.5px] text-ink-faint italic">
-					{COPY.legend.withoutAddress(hidden)}
+					{TEXT.legend.withoutAddress(hidden)}
 				</div>
 			)}
 		</div>
