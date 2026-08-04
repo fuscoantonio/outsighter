@@ -40,6 +40,8 @@ type EventFilter struct {
 	BBox       []float64
 	Categories []string
 	Limit      int
+
+	HasPoint *bool
 }
 
 const selectEvent = `
@@ -73,6 +75,14 @@ func (s *Store) Events(ctx context.Context, filter EventFilter) ([]Event, error)
 			`(e.start_time IS NULL OR (e.start_time <= $%d AND COALESCE(e.end_time, e.start_time) >= $%d))`,
 			len(args), len(args)-1,
 		))
+	}
+
+	if filter.HasPoint != nil {
+		if *filter.HasPoint {
+			conditions = append(conditions, `e.geom IS NOT NULL`)
+		} else {
+			conditions = append(conditions, `e.geom IS NULL`)
+		}
 	}
 
 	if len(filter.BBox) == 4 {
