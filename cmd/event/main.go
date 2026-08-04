@@ -34,6 +34,19 @@ func main() {
 	}
 	defer store.Close()
 
+	if len(os.Args) > 1 && os.Args[1] == "-reresolve" {
+		timezone := "UTC"
+		if len(os.Args) > 2 {
+			timezone = os.Args[2]
+		}
+		result, err := store.Reresolve(ctx, timezone)
+		if err != nil {
+			log.Fatal(err)
+		}
+		log.Printf("rebuilt: %d mention(s) -> %d event(s), %d merged", result.Mentions, result.Events, result.Merged)
+		return
+	}
+
 	geocoder := geocode.NewNominatimGeocoder(cfg.GeocoderBaseURL, cfg.GeocoderUserAgent, cfg.GeocoderRequestsPerSecond)
 
 	points, err := cache.NewMemory[string, geocode.Point](8192)
@@ -67,8 +80,8 @@ func main() {
 		}
 
 		if result.Mentions > 0 {
-			log.Printf("%s: %d mention(s), %d event(s), %d already known",
-				extraction.Document.ExternalID, result.Mentions, result.Events, result.Skipped)
+			log.Printf("%s: %d mention(s), %d event(s), %d merged, %d already known",
+				extraction.Document.ExternalID, result.Mentions, result.Events, result.Merged, result.Skipped)
 		}
 		return nil
 	}
