@@ -13,6 +13,7 @@ import (
 	"outsighter/internal/collector"
 	collectorConfig "outsighter/internal/collector/config"
 	"outsighter/internal/collector/fvgcomune"
+	"outsighter/internal/collector/reddit"
 	collectorStore "outsighter/internal/collector/store"
 
 	"github.com/goccy/go-yaml"
@@ -182,6 +183,7 @@ func runIfDue(
 
 var collectorFactories = map[string]func(options map[string]string) collector.Collector{
 	"fvgcomune": func(options map[string]string) collector.Collector { return fvgcomune.New(options) },
+	"reddit":    func(options map[string]string) collector.Collector { return reddit.New(options) },
 }
 
 func initCollectors(sources []sourceConfig) map[string]collector.Collector {

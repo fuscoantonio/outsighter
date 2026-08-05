@@ -27,3 +27,17 @@ sources:
   #   params:
   #     base_url: https://www.comune.gorizia.it
   #     istat: "031007"
+
+  # r/Trieste is expat and student Q&A rather than announcements - a sample of
+  # 25 posts contained no confirmed events. Left disabled: the collector works,
+  # this subreddit is not a source of events.
+  # - name: r/Trieste
+  #   collector: reddit
+  #   interval: 1h
+  #   scope:
+  #     kind: area
+  #     label: "Trieste, Italia"
+  #     bbox: [13.72, 45.60, 13.85, 45.70]
+  #     timezone: Europe/Rome
+  #   params:
+  #     subreddit: Trieste
