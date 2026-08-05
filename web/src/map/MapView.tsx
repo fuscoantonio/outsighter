@@ -11,6 +11,7 @@ import {
 
 import { useAppStore, windowBounds } from '../state/store'
 import { useVisibleEvents } from '../state/selectors'
+import { isLive } from '../domain/time'
 import { mapBounds } from '../domain/config'
 import { BASEMAP_STYLE, addPaperWash } from './basemap'
 import { addCategoryIcons } from './icons'
@@ -60,6 +61,13 @@ export function MapView({ bottomInset, leftInset }: MapViewProps) {
 
 	const visibleEvents = useVisibleEvents()
 
+	const liveIds = useMemo(
+		() => visibleEvents.filter((event) => isLive(event, now)).map((e) => e.id),
+		[visibleEvents, now],
+	)
+	const liveIdsRef = useRef<string[]>([])
+	liveIdsRef.current = liveIds
+
 	const hoveredEvent = useMemo(
 		() => (hoveredId ? (eventsById.get(hoveredId) ?? null) : null),
 		[hoveredId, eventsById],
@@ -98,7 +106,7 @@ export function MapView({ bottomInset, leftInset }: MapViewProps) {
 				data: toFeatureCollection(useAppStore.getState().events),
 			})
 			addCategoryIcons(map)
-			addEventLayers(map, useAppStore.getState().now)
+			addEventLayers(map, liveIdsRef.current)
 			readyRef.current = true
 
 			const state = useAppStore.getState()
@@ -225,8 +233,8 @@ export function MapView({ bottomInset, leftInset }: MapViewProps) {
 	useEffect(() => {
 		const map = mapRef.current
 		if (!map || !readyRef.current) return
-		refreshLiveState(map, now)
-	}, [now])
+		refreshLiveState(map, liveIds)
+	}, [liveIds])
 
 	useEffect(() => {
 		const map = mapRef.current

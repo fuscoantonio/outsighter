@@ -142,8 +142,22 @@ function dayOffset(ms: number, now: number): number {
 	)
 }
 
+export function spansDays(event: PreparedEvent): boolean {
+	return (
+		isPlaceable(event) &&
+		!Number.isNaN(event.endMs) &&
+		dayOffset(event.endMs, event.startMs) !== 0
+	)
+}
+
 export function describeStart(event: PreparedEvent, now: number): string {
 	if (!isPlaceable(event)) return TEXT.time.noDate
+
+	if (spansDays(event)) {
+		return dayOffset(event.startMs, now) > 0
+			? TEXT.time.runsFrom(fullDate(event.startMs), fullDate(event.endMs))
+			: TEXT.time.runsUntil(fullDate(event.endMs))
+	}
 
 	const offset = dayOffset(event.startMs, now)
 	const dayLabel =
@@ -181,6 +195,10 @@ export function describeRelative(event: PreparedEvent, now: number): string {
 			)
 		}
 		return TEXT.time.endsAround(clockOnDay(event.endMs, now))
+	}
+
+	if (spansDays(event) && event.startMs <= now) {
+		return TEXT.time.onAgain
 	}
 
 	const delta = event.startMs - now
