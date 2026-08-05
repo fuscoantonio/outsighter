@@ -69,8 +69,46 @@ export function overlapsWindow(
 	return event.startMs <= to && event.endMs >= from
 }
 
+// The stored start and end mean different things depending on the kind of
+// event. For one occurrence they bound the occurrence; for a run of days they
+// bound the run; for something that repeats they bound the whole series. Only
+// the first can be answered by asking whether now falls between them.
 export function isLive(event: PreparedEvent, now: number): boolean {
-	return event.startMs <= now && event.endMs > now
+	if (Number.isNaN(event.startMs) || event.startMs > now) return false
+	if (event.endMs <= now) return false
+
+	switch (event.durationType) {
+		case 'multi_day_continuous':
+			// On today if the run covers today and we are inside the hours it
+			// keeps — an exhibition is not open at three in the morning.
+			return withinDailyHours(event, now)
+		case 'recurring':
+			// The span says the series is still running, not that today is one
+			// of its days. Nothing records which days those are, so claiming
+			// "now" would be a guess. See #18.
+			return false
+		default:
+			return true
+	}
+}
+
+function withinDailyHours(event: PreparedEvent, now: number): boolean {
+	const opens = minutesIntoDay(event.startMs)
+	const closes = minutesIntoDay(event.endMs)
+	const current = minutesIntoDay(now)
+
+	// A run recorded without usable hours says nothing about today, so treat
+	// the whole day as open rather than inventing a window.
+	if (opens === closes) return true
+
+	return closes > opens
+		? current >= opens && current < closes
+		: current >= opens || current < closes
+}
+
+function minutesIntoDay(ms: number): number {
+	const [hours, minutes] = clockFormat.format(ms).split(':')
+	return Number(hours) * 60 + Number(minutes)
 }
 
 const clockFormat = new Intl.DateTimeFormat(LOCALE, {
@@ -100,6 +138,13 @@ export function clock(ms: number): string {
 
 export function fullDate(ms: number): string {
 	return dateFormat.format(ms)
+}
+
+// A bare clock reading is only unambiguous on the day it falls. Something
+// finishing in September rendered as "16:30" reads as this evening.
+function clockOnDay(ms: number, now: number): string {
+	const time = clock(ms)
+	return dayOffset(ms, now) === 0 ? time : TEXT.time.onDayAt(fullDate(ms), time)
 }
 
 function dayOffset(ms: number, now: number): number {
@@ -149,7 +194,7 @@ export function describeRelative(event: PreparedEvent, now: number): string {
 				TEXT.time.minutes(Math.max(1, Math.round(remaining / MINUTE))),
 			)
 		}
-		return TEXT.time.endsAround(clock(event.endMs))
+		return TEXT.time.endsAround(clockOnDay(event.endMs, now))
 	}
 
 	const delta = event.startMs - now
@@ -185,6 +230,10 @@ export function sectionFor(event: PreparedEvent, now: number): EventGroupId {
 	if (!isPlaceable(event)) return 'undated'
 	if (isLive(event, now)) return 'live'
 	if (event.endMs <= now) return 'past'
+	// Started but not live — a run between its hours, or a series between its
+	// days. It has not begun in the sense "within the hour" means, so it
+	// belongs with everything else still to come.
+	if (event.startMs <= now) return 'later'
 	if (event.startMs - now <= HOUR) return 'soon'
 	return 'later'
 }
