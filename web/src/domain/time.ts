@@ -191,7 +191,11 @@ function openingToday(event: PreparedEvent, now: number): string {
 	const closes = minutesIntoDay(event.endMs)
 	if (opens === closes || closes <= opens) return ''
 
-	return minutesIntoDay(now) < opens ? TEXT.time.opensAt(clock(event.startMs)) : ''
+	if (minutesIntoDay(now) < opens) return TEXT.time.opensAt(clock(event.startMs))
+
+	return dayOffset(event.endMs, now) > 0
+		? TEXT.time.opensAgainAt(clock(event.startMs))
+		: ''
 }
 
 export function describeRelative(event: PreparedEvent, now: number): string {

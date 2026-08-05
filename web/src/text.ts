@@ -107,6 +107,7 @@ export const TEXT = {
 		runsUntil: (end: string) => `runs until ${end}`,
 		runsFrom: (start: string, end: string) => `${start} to ${end}`,
 		opensAt: (time: string) => `opens at ${time}`,
+		opensAgainAt: (time: string) => `opens again at ${time}`,
 		ago: (gap: string) => `${gap} ago`,
 		minutes: (count: number) => `${count} min`,
 		hours: (label: string) => `${label}h`,
