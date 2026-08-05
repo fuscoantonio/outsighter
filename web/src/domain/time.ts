@@ -184,6 +184,16 @@ export function describeStart(event: PreparedEvent, now: number): string {
 	return dayLabel ? TEXT.time.onDayAt(dayLabel, timeLabel) : timeLabel
 }
 
+function openingToday(event: PreparedEvent, now: number): string {
+	if (event.durationType === 'recurring') return ''
+
+	const opens = minutesIntoDay(event.startMs)
+	const closes = minutesIntoDay(event.endMs)
+	if (opens === closes || closes <= opens) return ''
+
+	return minutesIntoDay(now) < opens ? TEXT.time.opensAt(clock(event.startMs)) : ''
+}
+
 export function describeRelative(event: PreparedEvent, now: number): string {
 	if (!isPlaceable(event)) return ''
 
@@ -198,7 +208,7 @@ export function describeRelative(event: PreparedEvent, now: number): string {
 	}
 
 	if (spansDays(event) && event.startMs <= now) {
-		return TEXT.time.onAgain
+		return openingToday(event, now)
 	}
 
 	const delta = event.startMs - now

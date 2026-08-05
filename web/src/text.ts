@@ -106,7 +106,7 @@ export const TEXT = {
 		startsIn: (gap: string) => `in ${gap}`,
 		runsUntil: (end: string) => `runs until ${end}`,
 		runsFrom: (start: string, end: string) => `${start} to ${end}`,
-		onAgain: 'on again later in the run',
+		opensAt: (time: string) => `opens at ${time}`,
 		ago: (gap: string) => `${gap} ago`,
 		minutes: (count: number) => `${count} min`,
 		hours: (label: string) => `${label}h`,
