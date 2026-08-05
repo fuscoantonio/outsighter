@@ -113,12 +113,6 @@ export function EventCard({ event, now, onClose }: EventCardProps) {
 							<span className="text-ink">{event.organizer}</span>
 						</Field>
 					)}
-
-					{event.mood && event.mood !== 'unknown' && (
-						<Field label={TEXT.card.mood}>
-							<span className="text-ink">{TEXT.moods[event.mood]}</span>
-						</Field>
-					)}
 				</div>
 
 				{event.tags.length > 0 && (

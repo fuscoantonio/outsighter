@@ -19,15 +19,6 @@ export type DurationType =
 	| 'multi_day_continuous'
 	| 'recurring'
 
-export type Mood =
-	| 'casual'
-	| 'party'
-	| 'competitive'
-	| 'formal'
-	| 'goliardic'
-	| 'academic'
-	| 'unknown'
-
 export interface EventSource {
 	sourceName: string
 	sourceUrl: string | null
@@ -51,7 +42,6 @@ export interface Event {
 	categories: CategoryId[]
 	tags: string[]
 	organizer: string | null
-	mood: Mood | null
 	isFamilyFriendly: boolean | null
 
 	mentionCount: number

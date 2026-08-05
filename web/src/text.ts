@@ -1,4 +1,4 @@
-import type { CategoryId, Mood } from './domain/event'
+import type { CategoryId } from './domain/event'
 import type { EventGroupId } from './domain/time'
 
 export const TEXT = {
@@ -33,15 +33,6 @@ export const TEXT = {
 
 	categoryFallback: 'Unfiled',
 
-	moods: {
-		casual: 'nothing fancy',
-		party: 'a party, allegedly',
-		competitive: 'someone will lose',
-		formal: 'dress like you mean it',
-		goliardic: 'consequences unclear',
-		academic: 'there will be slides',
-		unknown: 'tone unreadable',
-	} satisfies Record<Mood, string>,
 
 	sections: {
 		live: 'Happening now',
@@ -72,7 +63,6 @@ export const TEXT = {
 		when: 'When',
 		where: 'Where',
 		who: 'Who',
-		mood: 'Vibe',
 		notPlaced: 'Couldn’t be placed on the map.',
 		estimatedEnd: ' (estimated end)',
 		reportedOnce: 'Reported once',

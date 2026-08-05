@@ -13,7 +13,6 @@ CREATE TABLE event (
     categories           text[] NOT NULL DEFAULT '{}',
     tags                 text[] NOT NULL DEFAULT '{}',
     organizer            text,
-    mood                 text,
     is_family_friendly   boolean,
     mention_count        integer NOT NULL DEFAULT 0,
     created_at           timestamptz NOT NULL DEFAULT now(),

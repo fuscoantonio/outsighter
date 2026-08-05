@@ -219,7 +219,7 @@ func (s *Store) resolveEvent(ctx context.Context, tx pgx.Tx, mentionID string, i
 		WITH created AS (
 			INSERT INTO event (
 				title, subtitle, start_time, end_time, start_time_precision, duration_type,
-				location_text, geom, categories, tags, organizer, mood,
+				location_text, geom, categories, tags, organizer,
 				is_family_friendly, mention_count
 			)
 			VALUES ($1, $2, $3, $4, $5, $6, $7,
@@ -233,7 +233,7 @@ func (s *Store) resolveEvent(ctx context.Context, tx pgx.Tx, mentionID string, i
 		title, nullable(inferred.Subtitle), startTime, endTime,
 		nullable(inferred.StartTimePrecision), nullable(inferred.DurationType),
 		nullable(inferred.Location), longitude, latitude, categories, tags,
-		nullable(inferred.Organizer), nullable(inferred.Mood), inferred.IsFamilyFriendly,
+		nullable(inferred.Organizer), inferred.IsFamilyFriendly,
 		mentionID,
 	)
 	if err != nil {

@@ -35,7 +35,6 @@ type InferredEvent struct {
 	Announcer          string   `json:"announcer"`
 	Organizer          string   `json:"organizer"`
 	Tags               []string `json:"tags"`
-	Mood               string   `json:"mood"`
 	IsFamilyFriendly   bool     `json:"is_family_friendly"`
 	Requirements       []string `json:"requirements"`
 }
@@ -142,10 +141,6 @@ func DefaultAnalyzerOptions() AnalyzerOptions {
 						Items: &InferredEventField{
 							Type: "string",
 						},
-					},
-					"mood": {
-						Type:        "string",
-						Description: "The emotional tone or atmosphere of the event. Choose the best fit from: 'casual', 'party', 'competitive', 'formal', 'goliardic', 'academic', or 'unknown'.",
 					},
 					"is_family_friendly": {
 						Type:        "boolean",

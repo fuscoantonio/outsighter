@@ -29,7 +29,6 @@ type Event struct {
 	Categories         []string   `json:"categories"`
 	Tags               []string   `json:"tags"`
 	Organizer          *string    `json:"organizer"`
-	Mood               *string    `json:"mood"`
 	IsFamilyFriendly   *bool      `json:"isFamilyFriendly"`
 	MentionCount       int        `json:"mentionCount"`
 	Sources            []Source   `json:"sources"`
@@ -49,7 +48,7 @@ const selectEvent = `
 		e.id, e.title, e.subtitle, e.start_time, e.end_time,
 		e.start_time_precision, e.duration_type, e.location_text,
 		ST_X(e.geom::geometry), ST_Y(e.geom::geometry),
-		e.categories, e.tags, e.organizer, e.mood, e.is_family_friendly,
+		e.categories, e.tags, e.organizer, e.is_family_friendly,
 		e.mention_count,
 		COALESCE(
 			json_agg(
@@ -167,7 +166,7 @@ func scanEvent(row rowScanner) (Event, error) {
 		&event.ID, &event.Title, &event.Subtitle, &event.StartTime, &event.EndTime,
 		&event.StartTimePrecision, &event.DurationType, &event.LocationText,
 		&longitude, &latitude,
-		&event.Categories, &event.Tags, &event.Organizer, &event.Mood,
+		&event.Categories, &event.Tags, &event.Organizer,
 		&event.IsFamilyFriendly, &event.MentionCount, &sources,
 	)
 	if err != nil {
