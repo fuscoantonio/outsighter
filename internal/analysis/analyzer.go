@@ -112,8 +112,8 @@ func DefaultAnalyzerOptions() AnalyzerOptions {
 					"duration_type": {
 						Type: "string",
 						Description: fmt.Sprintf(
-							"Use %q for discrete events (a concert). Use %q for ongoing events (an art exhibition all month). Use %q for repeating discrete events (e.g., 'every Monday').",
-							DurationSingleInstance, DurationMultiDayContinuous, DurationRecurring,
+							"Describes the one event this object represents, never the page it came from. Use %q when this event happens once - including a single talk taken from a season the text announces as weekly, because the season repeats but the talk does not. Use %q when this one event runs continuously across several days without stopping, like an exhibition open every day for a month. Use %q ONLY when this same event, with the same content, happens again on later dates. If you are returning more than one event from a single text, each of them is almost always %q.",
+							DurationSingleInstance, DurationMultiDayContinuous, DurationRecurring, DurationSingleInstance,
 						),
 					},
 					"location": {
