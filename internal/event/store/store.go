@@ -219,19 +219,20 @@ func (s *Store) resolveEvent(ctx context.Context, tx pgx.Tx, mentionID string, i
 		WITH created AS (
 			INSERT INTO event (
 				title, subtitle, start_time, end_time, start_time_precision, duration_type,
-				location_text, geom, categories, tags, organizer, mood,
+				recurrence, location_text, geom, categories, tags, organizer, mood,
 				is_family_friendly, mention_count
 			)
-			VALUES ($1, $2, $3, $4, $5, $6, $7,
-			        ST_SetSRID(ST_MakePoint($8, $9), 4326)::geography,
-			        $10, $11, $12, $13, $14, 1)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+			        ST_SetSRID(ST_MakePoint($9, $10), 4326)::geography,
+			        $11, $12, $13, $14, $15, 1)
 			RETURNING id
 		)
 		UPDATE event_mention
 		SET event_id = (SELECT id FROM created)
-		WHERE id = $15`,
+		WHERE id = $16`,
 		title, nullable(inferred.Subtitle), startTime, endTime,
 		nullable(inferred.StartTimePrecision), nullable(inferred.DurationType),
+		nullable(inferred.Recurrence),
 		nullable(inferred.Location), longitude, latitude, categories, tags,
 		nullable(inferred.Organizer), nullable(inferred.Mood), inferred.IsFamilyFriendly,
 		mentionID,

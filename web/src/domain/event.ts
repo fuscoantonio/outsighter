@@ -44,6 +44,7 @@ export interface Event {
 	endTime: string | null
 	startTimePrecision: TimePrecision | null
 	durationType: DurationType | null
+	recurrence: string | null
 
 	locationText: string | null
 	point: [number, number] | null

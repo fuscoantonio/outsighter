@@ -30,6 +30,7 @@ type InferredEvent struct {
 	EndTime            string   `json:"end_time"`
 	StartTimePrecision string   `json:"start_time_precision"`
 	DurationType       string   `json:"duration_type"`
+	Recurrence         string   `json:"recurrence"`
 	Location           string   `json:"location"`
 	Categories         []string `json:"categories"`
 	Announcer          string   `json:"announcer"`
@@ -115,6 +116,13 @@ func DefaultAnalyzerOptions() AnalyzerOptions {
 						Description: fmt.Sprintf(
 							"Use %q for discrete events (a concert). Use %q for ongoing events (an art exhibition all month). Use %q for repeating discrete events (e.g., 'every Monday').",
 							DurationSingleInstance, DurationMultiDayContinuous, DurationRecurring,
+						),
+					},
+					"recurrence": {
+						Type: "string",
+						Description: fmt.Sprintf(
+							"Only when duration_type is %q: an RFC 5545 RRULE saying which days the event actually happens on, without the 'RRULE:' prefix. The text states the pattern in words ('every Sunday until the end of October', 'the first Thursday of the month'); turn it into the rule. Example: 'FREQ=WEEKLY;BYDAY=SU;UNTIL=20261025T235959Z'. Leave empty for any other duration_type, and leave empty rather than guessing when the text does not state a pattern.",
+							DurationRecurring,
 						),
 					},
 					"location": {

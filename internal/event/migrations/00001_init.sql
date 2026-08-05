@@ -8,6 +8,7 @@ CREATE TABLE event (
     end_time             timestamptz,
     start_time_precision text,
     duration_type        text,
+    recurrence           text,
     location_text        text,
     geom                 geography(Point, 4326),
     categories           text[] NOT NULL DEFAULT '{}',

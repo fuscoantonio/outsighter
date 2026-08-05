@@ -24,6 +24,7 @@ type Event struct {
 	EndTime            *time.Time `json:"endTime"`
 	StartTimePrecision *string    `json:"startTimePrecision"`
 	DurationType       *string    `json:"durationType"`
+	Recurrence         *string    `json:"recurrence"`
 	LocationText       *string    `json:"locationText"`
 	Point              []float64  `json:"point"`
 	Categories         []string   `json:"categories"`
@@ -47,7 +48,7 @@ type EventFilter struct {
 const selectEvent = `
 	SELECT
 		e.id, e.title, e.subtitle, e.start_time, e.end_time,
-		e.start_time_precision, e.duration_type, e.location_text,
+		e.start_time_precision, e.duration_type, e.recurrence, e.location_text,
 		ST_X(e.geom::geometry), ST_Y(e.geom::geometry),
 		e.categories, e.tags, e.organizer, e.mood, e.is_family_friendly,
 		e.mention_count,
@@ -165,7 +166,7 @@ func scanEvent(row rowScanner) (Event, error) {
 
 	err := row.Scan(
 		&event.ID, &event.Title, &event.Subtitle, &event.StartTime, &event.EndTime,
-		&event.StartTimePrecision, &event.DurationType, &event.LocationText,
+		&event.StartTimePrecision, &event.DurationType, &event.Recurrence, &event.LocationText,
 		&longitude, &latitude,
 		&event.Categories, &event.Tags, &event.Organizer, &event.Mood,
 		&event.IsFamilyFriendly, &event.MentionCount, &sources,
