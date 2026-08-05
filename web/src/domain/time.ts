@@ -69,27 +69,28 @@ export function overlapsWindow(
 	return event.startMs <= to && event.endMs >= from
 }
 
-// The stored start and end mean different things depending on the kind of
-// event. For one occurrence they bound the occurrence; for a run of days they
-// bound the run; for something that repeats they bound the whole series. Only
-// the first can be answered by asking whether now falls between them.
+// The stored start and end mean different things depending on the event, and
+// the recorded kind cannot be trusted to say which: a single talk belonging to
+// a weekly series arrives marked as recurring, because the page it came from
+// describes the series. The span is the reliable signal.
 export function isLive(event: PreparedEvent, now: number): boolean {
 	if (Number.isNaN(event.startMs) || event.startMs > now) return false
 	if (event.endMs <= now) return false
 
-	switch (event.durationType) {
-		case 'multi_day_continuous':
-			// On today if the run covers today and we are inside the hours it
-			// keeps — an exhibition is not open at three in the morning.
-			return withinDailyHours(event, now)
-		case 'recurring':
-			// The span says the series is still running, not that today is one
-			// of its days. Nothing records which days those are, so claiming
-			// "now" would be a guess. See #18.
-			return false
-		default:
-			return true
+	// Begins and ends on one day, so it bounds an occurrence whatever it is
+	// labelled, and now falls inside it.
+	if (dayOffset(event.endMs, event.startMs) === 0) return true
+
+	// Spanning days, the window bounds either a run or a whole series.
+	if (event.durationType === 'recurring') {
+		// A series says nothing about today. Which days it runs is not
+		// recorded, so claiming "now" would be a guess. See #18.
+		return false
 	}
+
+	// A run is on today, but only inside the hours it keeps — an exhibition is
+	// not open at three in the morning.
+	return withinDailyHours(event, now)
 }
 
 function withinDailyHours(event: PreparedEvent, now: number): boolean {
