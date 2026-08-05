@@ -174,5 +174,5 @@ func (c *client) absoluteURL(path string) string {
 	if strings.HasPrefix(path, "http") {
 		return path
 	}
-	return c.baseURL + "/" + strings.TrimLeft(path, "/")
+	return c.baseURL + "/" + c.lang + "/" + strings.TrimLeft(path, "/")
 }
