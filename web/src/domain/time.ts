@@ -70,7 +70,33 @@ export function overlapsWindow(
 }
 
 export function isLive(event: PreparedEvent, now: number): boolean {
-	return event.startMs <= now && event.endMs > now
+	if (Number.isNaN(event.startMs) || event.startMs > now) return false
+	if (event.endMs <= now) return false
+
+	if (dayOffset(event.endMs, event.startMs) === 0) return true
+
+	if (event.durationType === 'recurring') {
+		return false
+	}
+
+	return withinDailyHours(event, now)
+}
+
+function withinDailyHours(event: PreparedEvent, now: number): boolean {
+	const opens = minutesIntoDay(event.startMs)
+	const closes = minutesIntoDay(event.endMs)
+	const current = minutesIntoDay(now)
+
+	if (opens === closes) return true
+
+	return closes > opens
+		? current >= opens && current < closes
+		: current >= opens || current < closes
+}
+
+function minutesIntoDay(ms: number): number {
+	const [hours, minutes] = clockFormat.format(ms).split(':')
+	return Number(hours) * 60 + Number(minutes)
 }
 
 const clockFormat = new Intl.DateTimeFormat(LOCALE, {
@@ -100,6 +126,11 @@ export function clock(ms: number): string {
 
 export function fullDate(ms: number): string {
 	return dateFormat.format(ms)
+}
+
+function clockOnDay(ms: number, now: number): string {
+	const time = clock(ms)
+	return dayOffset(ms, now) === 0 ? time : TEXT.time.onDayAt(fullDate(ms), time)
 }
 
 function dayOffset(ms: number, now: number): number {
@@ -149,7 +180,7 @@ export function describeRelative(event: PreparedEvent, now: number): string {
 				TEXT.time.minutes(Math.max(1, Math.round(remaining / MINUTE))),
 			)
 		}
-		return TEXT.time.endsAround(clock(event.endMs))
+		return TEXT.time.endsAround(clockOnDay(event.endMs, now))
 	}
 
 	const delta = event.startMs - now
@@ -185,6 +216,7 @@ export function sectionFor(event: PreparedEvent, now: number): EventGroupId {
 	if (!isPlaceable(event)) return 'undated'
 	if (isLive(event, now)) return 'live'
 	if (event.endMs <= now) return 'past'
+	if (event.startMs <= now) return 'later'
 	if (event.startMs - now <= HOUR) return 'soon'
 	return 'later'
 }
