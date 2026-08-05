@@ -49,10 +49,10 @@ export function toFeatureCollection(events: PreparedEvent[]) {
 	return { type: 'FeatureCollection' as const, features }
 }
 
-const liveTest = (now: number): ExpressionSpecification => [
-	'all',
-	['<=', ['get', 'startMs'], now],
-	['>', ['get', 'endMs'], now],
+const liveTest = (liveIds: string[]): ExpressionSpecification => [
+	'in',
+	['get', 'id'],
+	['literal', liveIds],
 ]
 
 export function buildFilter(
@@ -108,8 +108,8 @@ const radiusByZoom = (
 	16 * scale,
 ]
 
-export function addEventLayers(map: MapLibreMap, now: number): void {
-	const isLive = liveTest(now)
+export function addEventLayers(map: MapLibreMap, liveIds: string[]): void {
+	const isLive = liveTest(liveIds)
 
 	const categoryColor: ExpressionSpecification = [
 		'match',
@@ -210,9 +210,9 @@ export function addEventLayers(map: MapLibreMap, now: number): void {
 	map.addLayer(selected)
 }
 
-export function refreshLiveState(map: MapLibreMap, now: number): void {
+export function refreshLiveState(map: MapLibreMap, liveIds: string[]): void {
 	if (!map.getLayer(DOT_LAYER)) return
-	const isLive = liveTest(now)
+	const isLive = liveTest(liveIds)
 
 	map.setFilter(HALO_LAYER, isLive as FilterSpecification)
 	map.setPaintProperty(DOT_LAYER, 'circle-color', [

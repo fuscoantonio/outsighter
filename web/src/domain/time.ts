@@ -142,8 +142,22 @@ function dayOffset(ms: number, now: number): number {
 	)
 }
 
+export function spansDays(event: PreparedEvent): boolean {
+	return (
+		isPlaceable(event) &&
+		!Number.isNaN(event.endMs) &&
+		dayOffset(event.endMs, event.startMs) !== 0
+	)
+}
+
 export function describeStart(event: PreparedEvent, now: number): string {
 	if (!isPlaceable(event)) return TEXT.time.noDate
+
+	if (spansDays(event)) {
+		return dayOffset(event.startMs, now) > 0
+			? TEXT.time.runsFrom(fullDate(event.startMs), fullDate(event.endMs))
+			: TEXT.time.runsUntil(fullDate(event.endMs))
+	}
 
 	const offset = dayOffset(event.startMs, now)
 	const dayLabel =
@@ -170,6 +184,20 @@ export function describeStart(event: PreparedEvent, now: number): string {
 	return dayLabel ? TEXT.time.onDayAt(dayLabel, timeLabel) : timeLabel
 }
 
+function openingToday(event: PreparedEvent, now: number): string {
+	if (event.durationType === 'recurring') return ''
+
+	const opens = minutesIntoDay(event.startMs)
+	const closes = minutesIntoDay(event.endMs)
+	if (opens === closes || closes <= opens) return ''
+
+	if (minutesIntoDay(now) < opens) return TEXT.time.opensAt(clock(event.startMs))
+
+	return dayOffset(event.endMs, now) > 0
+		? TEXT.time.opensAgainAt(clock(event.startMs))
+		: ''
+}
+
 export function describeRelative(event: PreparedEvent, now: number): string {
 	if (!isPlaceable(event)) return ''
 
@@ -181,6 +209,10 @@ export function describeRelative(event: PreparedEvent, now: number): string {
 			)
 		}
 		return TEXT.time.endsAround(clockOnDay(event.endMs, now))
+	}
+
+	if (spansDays(event) && event.startMs <= now) {
+		return openingToday(event, now)
 	}
 
 	const delta = event.startMs - now
