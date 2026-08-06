@@ -19,6 +19,7 @@ flowchart LR
     E[ui] -->|reads| D
 ```
 
+### Microservices
 **collector** polls sources on a schedule and emits documents. It decides nothing about what an event is: it gathers
 text that might describe one and leaves that judgement downstream.
 
