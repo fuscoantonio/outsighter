@@ -15,7 +15,7 @@ flowchart LR
     N --> B[analysis]
     B -->|extracted events| N
     N -->|extracted events| C[event]
-    C -->|write geocoded events| D[(PostGIS)]
+    C -->|writes geocoded events| D[(PostGIS)]
     E[ui] -->|reads| D
 ```
 
