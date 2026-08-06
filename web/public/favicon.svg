@@ -1,35 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
-  <defs>
-    <linearGradient id="o-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#bef264" />
-      <stop offset="100%" stop-color="#4d7c0f" />
-    </linearGradient>
-    <linearGradient id="needle-light" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#d9f99d" />
-      <stop offset="100%" stop-color="#a3e635" />
-    </linearGradient>
-  </defs>
-  
-  <!-- Outer Geometric O (Octagon) -->
-  <path d="M 40 15 
-           L 80 15 
-           L 105 40 
-           L 105 80 
-           L 80 105 
-           L 40 105 
-           L 15 80 
-           L 15 40 Z" 
-        fill="none" 
-        stroke="url(#o-gradient)" 
-        stroke-width="16" 
-        stroke-linejoin="round"/>
-  
-  <!-- Compass Needle (Right/Bottom Half) -->
-  <path d="M 12 108 L 108 12 L 72 72 Z" fill="#65a30d" />
-  
-  <!-- Compass Needle (Left/Top Half) -->
-  <path d="M 12 108 L 48 48 L 108 12 Z" fill="url(#needle-light)" />
-  
-  <!-- Center Pivot Circle -->
-  <circle cx="60" cy="60" r="7" fill="#171717" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+	<rect width="64" height="64" rx="14" fill="#2a2724" />
+	<path
+		fill="#f4f1ea"
+		fill-rule="evenodd"
+		d="M22 7h20l15 15v20L42 57H22L7 42V22ZM27 19.5h10l7.5 7.5v10L37 44.5H27L19.5 37V27Z"
+	/>
+	<path
+		d="M53 11 29.31 29.31 11 53l23.69-18.31Z"
+		fill="#2a2724"
+		stroke="#2a2724"
+		stroke-width="4.2"
+		stroke-linejoin="round"
+	/>
+	<path d="M53 11 29.31 29.31 11 53l23.69-18.31Z" fill="#e2593a" />
+	<circle cx="32" cy="32" r="3.2" fill="#2a2724" />
 </svg>
