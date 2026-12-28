@@ -2,10 +2,10 @@
 
 A map of what is happening in a town.
 
-Live at **[outsighter.it](https://outsighter.it)**, currently covering Trieste.
-
 Local events are announced in in a variety of places. Outsighter collects
 those, works out what is an event, when and where it happens, and puts it on a map.
+
+Built as a testing ground for AI assisted software development.
 
 ## How it works
 
